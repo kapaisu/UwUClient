@@ -1,82 +1,143 @@
-# UwUClient
+<div align="center">
 
-External overlay utility for a Windows target process. Renders an ImGui HUD over the target window using a DX11 swapchain, reads / writes target memory over standard usermode APIs, exposes a scriptable Lua executor and a set of per-game presets.
+<img src="https://capsule-render.vercel.app/api?type=soft&color=0:080808,50:211019,100:080808&height=180&text=UwUClient&fontSize=58&fontColor=FFB6D9&fontAlignY=48&animation=fadeIn"/>
 
-Written in C++20. Single-file exe, static CRT, no runtime dependencies to install.
+<img src="https://readme-typing-svg.demolab.com?font=Nunito&weight=600&size=17&duration=3000&pause=1000&color=FFB6D9&center=true&vCenter=true&width=500&lines=Roblox+External;Written+in+C%2B%2B20;Lightweight+by+design"/>
+
+<br/>
+
+<img src="https://img.shields.io/badge/C%2B%2B-20-FFB6D9?style=flat-square&labelColor=101010"/>
+<img src="https://img.shields.io/badge/Platform-Windows-FFB6D9?style=flat-square&labelColor=101010"/>
+<img src="https://img.shields.io/badge/Renderer-DirectX%2011-FFB6D9?style=flat-square&labelColor=101010"/>
+<img src="https://img.shields.io/github/stars/kapaisu/UwUClient?style=flat-square&color=FFB6D9&labelColor=101010"/>
+
+<br/><br/>
+
+<a href="#overview">Overview</a>
+&nbsp;&nbsp;&nbsp;
+<a href="#requirements">Requirements</a>
+&nbsp;&nbsp;&nbsp;
+<a href="#build">Build</a>
+&nbsp;&nbsp;&nbsp;
+<a href="#configuration">Configuration</a>
+
+</div>
 
 ---
+
+## Overview
+
+**UwUClient** is a C++20 external overlay utility for Roblox, featuring a DirectX 11 renderer, an ImGui interface, Lua scripting support and game-specific profiles.
+
+<table>
+<tr>
+<td><b>Language</b></td>
+<td>C++20</td>
+</tr>
+<tr>
+<td><b>Rendering</b></td>
+<td>DirectX 11 / ImGui</td>
+</tr>
+<tr>
+<td><b>Architecture</b></td>
+<td>Windows x64</td>
+</tr>
+<tr>
+<td><b>Distribution</b></td>
+<td>Standalone executable</td>
+</tr>
+<tr>
+<td><b>Configuration</b></td>
+<td>Persistent profiles</td>
+</tr>
+</table>
 
 ## Requirements
 
-- **Windows 10 / 11**, x64.
-- **Visual Studio 2022** with the `Desktop development with C++` workload (or standalone MSVC v143 Build Tools + Windows 10/11 SDK).
-- **CMake 3.20+** either the CMake bundled with VS 2022 or `winget install Kitware.CMake`.
-- **Git** for cloning.
+| Dependency | Version |
+|:--|:--|
+| Windows | 10 or 11, x64 |
+| Visual Studio | 2022 |
+| MSVC | v143 |
+| CMake | 3.20+ |
+| Git | Required |
 
-No external libraries need to be installed. `vendor/` already ships:
-- imgui (Docking branch)
-- MinHook
-- Ultralight (used by the executor)
+Visual Studio requires the `Desktop development with C++` workload.
 
----
+Bundled libraries are located inside `vendor/`.
+
+<div align="center">
+
+<img src="https://img.shields.io/badge/ImGui-FFB6D9?style=for-the-badge"/>
+<img src="https://img.shields.io/badge/MinHook-FFB6D9?style=for-the-badge"/>
+<img src="https://img.shields.io/badge/Ultralight-FFB6D9?style=for-the-badge"/>
+
+</div>
 
 ## Build
 
-```powershell
+```bash
 git clone https://github.com/kapaisu/UwUClient.git
 cd UwUClient
 cmake -S . -B build -A x64
 cmake --build build --config Release --target UwUClient
 ```
 
-Output: `build/Release/UwUClient.exe`.
+Output
 
-The build target is `UwUClient`. `Debug` builds work too but the static-CRT link cost balloons use `Release` unless you're debugging.
-
----
-
-## Run
-
-Copy the exe out of `build/Release/` and place these files next to it (all optional):
-
-| File | Purpose |
-|---|---|
-| `bg.jpg` | background image used on the mode picker / launcher |
-| `poppop.ai - uwu meme sound.mp3` | boot sound played on entering the terminal (also accepted as `poppop.mp3`) |
-
-The exe also searches `%APPDATA%\UwUClient\` and `%TEMP%\uwuclient\` for the MP3, so you can drop it there instead.
-
-**Startup flow:**
-1. Mode picker  `Usermode` (works) or `Kernel Mode` (falls back to usermode with a warning).
-2. Boot terminal CRT-style loading screen while the offset scanner runs.
-3. Game selector pick a game preset (Universal / Arsenal / Rivals / Da Hood / …).
-4. Main menu  press `RShift` in-game to toggle. `END` to save + quit.
-
----
-
-## Repo layout
-
-```
-src/            main.cpp, menu.cpp, aimbot.cpp, esp.cpp, ...
-include/        headers (memory, offsets, roblox, scanner, ...)
-offsets/        cached target offsets + tools
-Framwork/       fonts + secondary imgui copy
-vendor/         imgui, minhook, ultralight
-resources.rc    PE metadata + manifest
-CMakeLists.txt  build config
+```text
+build/Release/UwUClient.exe
 ```
 
+Release builds are recommended for normal use.
+
+## Configuration
+
+Optional assets can be placed alongside the executable.
+
+| File | Description |
+|:--|:--|
+| `bg.jpg` | Custom launcher background |
+| `poppop.mp3` | Startup audio |
+| `config.bin` | Saved configuration |
+| `preset_<GameName>.bin` | Individual game profile |
+
+Settings are saved automatically.
+
+## Keybinds
+
+| Key | Action |
+|:--|:--|
+| <kbd>Right Shift</kbd> | Toggle interface |
+| <kbd>End</kbd> | Save and exit |
+
+## Structure
+
+```text
+UwUClient
+├── src/
+├── include/
+├── offsets/
+├── Framwork/
+├── vendor/
+├── resources.rc
+└── CMakeLists.txt
+```
+
+## Technology
+
+<div align="center">
+
+<img src="https://skillicons.dev/icons?i=cpp,cmake,visualstudio,lua,git&theme=dark"/>
+
+</div>
+
 ---
 
-## Notes
+<div align="center">
 
-- `PROCESS_ALL_ACCESS` is not used the exe opens the target with
-  `PROCESS_VM_READ | PROCESS_VM_WRITE | PROCESS_VM_OPERATION | PROCESS_QUERY_LIMITED_INFORMATION`.
-- Memory reads / writes go through `NtReadVirtualMemory` / `NtWriteVirtualMemory` resolved from ntdll at first call; there are no static `ReadProcessMemory` / `WriteProcessMemory` imports in the IAT.
-- Configs auto-save to `config.bin` next to the exe. With `per_game_profiles` enabled, per-game presets save to `preset_<GameName>.bin`.
+<img src="https://readme-typing-svg.demolab.com?font=Nunito&weight=600&size=14&duration=3500&pause=2000&color=FFB6D9&center=true&vCenter=true&width=400&lines=Developed+by+q3c"/>
 
----
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:080808,50:FFB6D9,100:080808&height=90&section=footer"/>
 
-## Credits
-
-Built by **q3c** (discord).
+</div>
