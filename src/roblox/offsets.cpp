@@ -188,14 +188,13 @@ void refresh(bool force_network, std::string_view explicit_version) {
         if (!newest.empty() && try_load(newest)) return;
     }
 
-    // FILL: set to your deployed Vercel domain once live
     const std::wstring versioned_url =
-        L"https://uwu-offsets.vercel.app/" +
+        L"https://uwudumper.vercel.app/" +
         std::wstring(version.begin(), version.end()) +
         L"/offsets.json";
 
     std::string body = net::http_get(versioned_url);
-    if (body.empty()) body = net::http_get(L"https://uwu-offsets.vercel.app/offsets.json");
+    if (body.empty()) body = net::http_get(L"https://uwudumper.vercel.app/offsets.json");
 
     if (body.empty()) {
         std::lock_guard lk(g_mtx);
