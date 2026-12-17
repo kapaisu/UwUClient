@@ -11,6 +11,7 @@
 #include <windows.h>
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 
 namespace lit::features::aimbot {
@@ -18,11 +19,14 @@ namespace lit::features::aimbot {
 namespace {
 
 std::atomic<uintptr_t> g_locked{0};
+std::atomic<uintptr_t> g_silent_locked{0};
 
 Diag g_diag;
+SilentDiag g_silent_diag;
 }
 
 const Diag& diag() { return g_diag; }
+const SilentDiag& diag_silent() { return g_silent_diag; }
 
 namespace {
 
@@ -49,6 +53,16 @@ bool get_roblox_cursor(ImVec2& out) {
     }
     out.x = (float)p.x;
     out.y = (float)p.y;
+    return true;
+}
+
+// the point the aimbot treats as "where the player is currently aiming". Pass center=true
+// whenever the setting says to - see Aimbot::aim_at_center for why the live OS cursor is
+// the wrong reference in a cursor-locked shooter.
+bool get_aim_reference(const Camera& cam, bool center, ImVec2& out) {
+    if (!center && get_roblox_cursor(out)) return true;
+    out.x = cam.width  * 0.5f;
+    out.y = cam.height * 0.5f;
     return true;
 }
 
@@ -110,20 +124,63 @@ bool write_camera_rotation(uintptr_t camera_inst, float t_pos[3], float blend) {
     return memory::write_raw(roblox::ctx().proc, camera_inst + o_rot, target, 36);
 }
 
-bool silent_aim_write(float sx, float sy) {
+// MouseService.MousePosition does not reliably drive the engine's own raycast target on
+// current clients, which was the actual reason the old "silent aim" checkbox never did
+// anything. Ported Foulz's technique instead: Camera.Viewport is a Vector2int16 the engine
+// uses as a synthetic mouse point, so writing (dimensions - target) * 2 there points the
+// camera's own mouse-based aim ray straight at the target without moving anything visible.
+struct ViewportShort { int16_t x, y; };
+
+bool read_dimensions(float& w, float& h) {
     const auto& c = roblox::ctx();
-    if (!c.mouse_service) return false;
-
-    const uint32_t o_input = roblox::offsets::get("MouseService", "InputObject");
-    const uint32_t o_pos   = roblox::offsets::get("MouseService", "MousePosition");
-    if (!o_input || !o_pos) return false;
-
-    const uintptr_t input = memory::read<uintptr_t>(c.proc, c.mouse_service + o_input);
-    if (!input) return false;
-
-    const float pos[2] = { sx, sy };
-    return memory::write_raw(c.proc, input + o_pos, pos, sizeof(pos));
+    if (!c.proc.h) return false;
+    const uint32_t o_visual = roblox::offsets::get("VisualEngine", "Pointer");
+    const uint32_t o_dim    = roblox::offsets::get("VisualEngine", "Dimensions");
+    if (!o_visual || !o_dim) return false;
+    const uintptr_t visual = memory::read<uintptr_t>(c.proc, c.proc.base + o_visual);
+    if (!visual) return false;
+    float dim[2]{};
+    if (!memory::read_raw(c.proc, visual + o_dim, dim, sizeof(dim))) return false;
+    w = dim[0]; h = dim[1];
+    return w > 0.f && h > 0.f;
 }
+
+bool silent_aim_write(float target_sx, float target_sy) {
+    const auto& c = roblox::ctx();
+    if (!c.camera) return false;
+    const uint32_t o_vp = roblox::offsets::get("Camera", "Viewport");
+    if (!o_vp) return false;
+    float w, h;
+    if (!read_dimensions(w, h)) return false;
+
+    ViewportShort vp{
+        (int16_t)((w - target_sx) * 2.f),
+        (int16_t)((h - target_sy) * 2.f)
+    };
+    return memory::write_raw(c.proc, c.camera + o_vp, &vp, sizeof(vp));
+}
+
+bool silent_aim_reset() {
+    const auto& c = roblox::ctx();
+    if (!c.camera) return false;
+    const uint32_t o_vp = roblox::offsets::get("Camera", "Viewport");
+    if (!o_vp) return false;
+    float w, h;
+    if (!read_dimensions(w, h)) return false;
+
+    ViewportShort vp{ (int16_t)w, (int16_t)h };
+    return memory::write_raw(c.proc, c.camera + o_vp, &vp, sizeof(vp));
+}
+
+// the feature loop ticks every 4ms (250Hz), but a SendInput move doesn't show up in cam.vp
+// until the game has actually processed the input and rendered a frame off it - at 60-144Hz
+// that's 7-16ms later. Correcting again before that lands means every correction is aimed at
+// an already-stale error, so the "fix" keeps stacking on top of fixes that haven't landed yet:
+// classic delay-vs-sample-rate oscillation, independent of how low the gain is turned down.
+// Throttling how often an actual move goes out - instead of every scene refresh - lets each
+// move's effect land before the next one is computed, which is what was actually missing.
+std::chrono::steady_clock::time_point g_last_move{};
+constexpr auto kMoveInterval = std::chrono::milliseconds(8); // ~120Hz, under any common refresh rate
 
 void move_cursor(float dx, float dy, float sensitivity, float smoothing) {
 
@@ -131,10 +188,10 @@ void move_cursor(float dx, float dy, float sensitivity, float smoothing) {
                         std::max(0.01f, smoothing);
     float mx = dx * scale;
     float my = dy * scale;
-    if      (mx >  100.f) mx =  100.f;
-    else if (mx < -100.f) mx = -100.f;
-    if      (my >  100.f) my =  100.f;
-    else if (my < -100.f) my = -100.f;
+    if      (mx >  60.f) mx =  60.f;
+    else if (mx < -60.f) mx = -60.f;
+    if      (my >  60.f) my =  60.f;
+    else if (my < -60.f) my = -60.f;
     if ((int)mx == 0 && (int)my == 0) return;
     INPUT in{};
     in.type = INPUT_MOUSE;
@@ -169,7 +226,6 @@ void tick() {
 
     const bool  team_check = s.team_check.load();
     const bool  sticky     = s.sticky.load();
-    const bool  silent     = s.silent.load();
     const int   mode       = s.aim_mode.load();
     const float fov_px     = s.fov.load();
     const float max_d      = s.max_distance.load();
@@ -178,10 +234,7 @@ void tick() {
     const float user_sens  = s.sensitivity.load();
 
     ImVec2 aim_point;
-    if (!get_roblox_cursor(aim_point)) {
-        aim_point.x = cam.width  * 0.5f;
-        aim_point.y = cam.height * 0.5f;
-    }
+    get_aim_reference(cam, s.aim_at_center.load(), aim_point);
     g_diag.cursor_x = aim_point.x;
     g_diag.cursor_y = aim_point.y;
 
@@ -233,11 +286,6 @@ void tick() {
     const float pz = best->aim_z + best->vz * pred_t;
     { ImVec2 tsp; if (project(cam, px, py, pz, tsp)) { g_diag.target_sx = tsp.x; g_diag.target_sy = tsp.y; } }
 
-    if (silent) {
-        ImVec2 sp;
-        if (project(cam, px, py, pz, sp)) silent_aim_write(sp.x, sp.y);
-    }
-
     bool ok = false;
     if (mode == 0) {
 
@@ -257,10 +305,16 @@ void tick() {
         const float blend = 1.f / smoothing;
         ok = write_camera_rotation(roblox::ctx().camera, target, blend > 1.f ? 1.f : blend);
     } else {
-        ImVec2 sp;
-        if (project(cam, px, py, pz, sp)) {
-            move_cursor(sp.x - aim_point.x, sp.y - aim_point.y, user_sens, smoothing);
-            ok = true;
+        const auto now = std::chrono::steady_clock::now();
+        if (now - g_last_move >= kMoveInterval) {
+            ImVec2 sp;
+            if (project(cam, px, py, pz, sp)) {
+                move_cursor(sp.x - aim_point.x, sp.y - aim_point.y, user_sens, smoothing);
+                g_last_move = now;
+                ok = true;
+            }
+        } else {
+            ok = true; // waiting out the move interval, not a failure
         }
     }
     if (ok) ++g_diag.writes_ok; else ++g_diag.writes_fail;
@@ -278,15 +332,119 @@ void draw(ImDrawList* dl) {
     if (cam.width <= 0.f) return;
 
     ImVec2 aim_point;
-    if (!get_roblox_cursor(aim_point)) {
-        aim_point.x = cam.width  * 0.5f;
-        aim_point.y = cam.height * 0.5f;
-    }
+    get_aim_reference(cam, s.aim_at_center.load(), aim_point);
 
     const float radius = s.fov.load();
     if (radius <= 0.f) return;
     dl->AddCircle(aim_point, radius, IM_COL32(0, 0, 0, 180), 96, 2.f);
     dl->AddCircle(aim_point, radius, IM_COL32(255, 255, 255, 220), 96, 1.f);
+}
+
+void tick_silent() {
+    const auto& s = settings().silent_aim;
+    if (!s.enabled.load()) {
+        g_silent_locked.store(0);
+        g_silent_diag.stage = SilentStage::Disabled;
+        return;
+    }
+
+    const int key = s.key.load();
+    if (!s.always_on.load() && key != 0 && !(GetAsyncKeyState(key) & 0x8000)) {
+        if (g_silent_locked.exchange(0)) silent_aim_reset();
+        g_silent_diag.stage = SilentStage::KeyWaiting;
+        return;
+    }
+
+    if (!roblox::ctx().camera) {
+        g_silent_locked.store(0);
+        g_silent_diag.stage = SilentStage::NoCamera;
+        return;
+    }
+
+    std::vector<Entity> ents;
+    Camera cam{};
+    scene().read(ents, cam);
+    if (ents.empty() || cam.width <= 0.f) {
+        if (g_silent_locked.exchange(0)) silent_aim_reset();
+        g_silent_diag.stage = SilentStage::NoTargets;
+        g_silent_diag.candidates = 0;
+        return;
+    }
+
+    ImVec2 aim_point;
+    get_aim_reference(cam, s.aim_at_center.load(), aim_point);
+
+    const bool  team_check = s.team_check.load();
+    const float fov_px     = s.fov.load();
+    const float max_d      = s.max_distance.load();
+    const float pred_t     = s.prediction.load();
+
+    const Entity* best = nullptr;
+    float best_score = fov_px;
+    uint32_t candidates = 0;
+
+    for (const auto& e : ents) {
+        if (team_check && cam.local_team && e.team == cam.local_team) continue;
+        if (e.max_health > 0.f && e.health <= 0.f && e.max_health != 100.f) continue;
+
+        const float dx = e.x - cam.cam_x, dy = e.y - cam.cam_y, dz = e.z - cam.cam_z;
+        if (std::sqrt(dx*dx + dy*dy + dz*dz) > max_d) continue;
+        ++candidates;
+
+        const float px = e.silent_aim_x + e.vx * pred_t;
+        const float py = e.silent_aim_y + e.vy * pred_t;
+        const float pz = e.silent_aim_z + e.vz * pred_t;
+        ImVec2 sp;
+        if (!project(cam, px, py, pz, sp)) continue;
+
+        const float sdx = sp.x - aim_point.x, sdy = sp.y - aim_point.y;
+        const float pd = std::sqrt(sdx*sdx + sdy*sdy);
+        if (pd < best_score) { best_score = pd; best = &e; }
+    }
+    g_silent_diag.candidates = candidates;
+
+    if (!best) {
+        if (g_silent_locked.exchange(0)) silent_aim_reset();
+        g_silent_diag.stage = SilentStage::NoTargets;
+        return;
+    }
+    g_silent_locked.store(best->player);
+    g_silent_diag.locked = best->player;
+
+    const float px = best->silent_aim_x + best->vx * pred_t;
+    const float py = best->silent_aim_y + best->vy * pred_t;
+    const float pz = best->silent_aim_z + best->vz * pred_t;
+    ImVec2 sp;
+    bool wrote = false;
+    if (project(cam, px, py, pz, sp)) wrote = silent_aim_write(sp.x, sp.y);
+
+    if (wrote) { ++g_silent_diag.writes_ok;  g_silent_diag.stage = SilentStage::Locked; }
+    else       { ++g_silent_diag.writes_fail; g_silent_diag.stage = SilentStage::WriteFailed; }
+}
+
+void draw_silent(ImDrawList* dl) {
+    if (!dl) return;
+    const auto& s = settings().silent_aim;
+    if (!s.enabled.load() || !s.visualizer.load()) return;
+
+    const uintptr_t locked = g_silent_locked.load();
+    if (!locked) return;
+
+    std::vector<Entity> ents;
+    Camera cam{};
+    scene().read(ents, cam);
+    if (cam.width <= 0.f) return;
+
+    for (const auto& e : ents) {
+        if (e.player != locked) continue;
+        ImVec2 sp;
+        if (project(cam, e.silent_aim_x, e.silent_aim_y, e.silent_aim_z, sp)) {
+            dl->AddCircleFilled(sp, 4.f, IM_COL32(0, 0, 0, 210));
+            const float pulse = 6.f + (float)std::sin(ImGui::GetTime() * 5.0) * 2.f;
+            dl->AddCircle(sp, pulse, IM_COL32(0, 0, 0, 170), 24, 2.f);
+        }
+        break;
+    }
 }
 
 }

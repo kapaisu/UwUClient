@@ -96,6 +96,13 @@ void refresh_pointers() {
     if (!c.mouse_service)
         c.mouse_service = instance::find_child_by_name (c.data_model, "MouseService");
 
+    if (!c.lighting)
+        c.lighting = instance::find_child_by_class(c.data_model, "Lighting");
+    if (!c.lighting)
+        c.lighting = instance::find_child_by_name (c.data_model, "Lighting");
+    if (c.lighting && !c.sky)
+        c.sky = instance::find_child_by_class(c.lighting, "Sky");
+
     const uint32_t o_local = offsets::get("Player", "LocalPlayer");
     c.local_player = (c.players && o_local)
         ? memory::read<uintptr_t>(c.proc, c.players + o_local)
@@ -109,6 +116,7 @@ void detach() {
     process::close(c.proc);
     c.data_model = c.workspace = c.players = c.local_player = c.camera = 0;
     c.mouse_service = 0;
+    c.lighting = c.sky = 0;
     c.ready.store(false);
 }
 

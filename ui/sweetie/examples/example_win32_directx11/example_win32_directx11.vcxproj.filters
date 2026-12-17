@@ -83,6 +83,12 @@
     <ClCompile Include="tab_aimbot.cpp">
       <Filter>sources\gui\tabs</Filter>
     </ClCompile>
+    <ClCompile Include="tab_silent.cpp">
+      <Filter>sources\gui\tabs</Filter>
+    </ClCompile>
+    <ClCompile Include="tab_player.cpp">
+      <Filter>sources\gui\tabs</Filter>
+    </ClCompile>
     <ClCompile Include="tab_world.cpp">
       <Filter>sources\gui\tabs</Filter>
     </ClCompile>

@@ -3,6 +3,7 @@
 #include "scene.h"
 #include "aimbot.h"
 #include "movement.h"
+#include "world.h"
 #include "../roblox/roblox.h"
 #include "../roblox/offsets.h"
 #include "../app/state.h"
@@ -40,8 +41,10 @@ namespace {
         refresh_scene();
 
         aimbot::tick();
+        aimbot::tick_silent();
 
         movement::tick();
+        world::tick();
     }
 
     void loop() {

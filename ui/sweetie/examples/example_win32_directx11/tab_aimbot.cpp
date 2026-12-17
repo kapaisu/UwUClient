@@ -12,19 +12,22 @@ void ui::tabs::aimbot(const TabCategory tab)
     if (ui::begin_child_left("main", 280))
     {
         bool enabled    = s.enabled.load();
-        bool silent     = s.silent.load();
         bool sticky     = s.sticky.load();
         bool team_check = s.team_check.load();
         bool draw_fov   = s.draw_fov.load();
+        bool aim_center = s.aim_at_center.load();
         int  key        = s.aim_key.load();
         int  hitbox     = s.hitbox.load();
         int  mode       = s.aim_mode.load();
 
         if (ImGui::Checkbox("enabled",     &enabled))    { s.enabled.store(enabled);       lit::app::config::save(); }
-        if (ImGui::Checkbox("silent aim",  &silent))     { s.silent.store(silent);         lit::app::config::save(); }
         if (ImGui::Checkbox("sticky lock", &sticky))     { s.sticky.store(sticky);         lit::app::config::save(); }
         if (ImGui::Checkbox("team check",  &team_check)) { s.team_check.store(team_check); lit::app::config::save(); }
         if (ImGui::Checkbox("draw fov",    &draw_fov))   { s.draw_fov.store(draw_fov);     lit::app::config::save(); }
+        if (ImGui::Checkbox("aim from crosshair (locked-cursor games)", &aim_center)) {
+            s.aim_at_center.store(aim_center);
+            lit::app::config::save();
+        }
 
         const char* modes[] = { "camera write", "cursor move" };
         if (ImGui::Combo("aim mode", &mode, modes, IM_ARRAYSIZE(modes))) {

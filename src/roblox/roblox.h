@@ -14,6 +14,8 @@ struct Context {
     uintptr_t local_player  = 0;
     uintptr_t camera        = 0;
     uintptr_t mouse_service = 0;
+    uintptr_t lighting      = 0;
+    uintptr_t sky           = 0;
     std::atomic<bool> ready{false};
 };
 

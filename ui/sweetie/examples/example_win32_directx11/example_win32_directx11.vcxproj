@@ -177,8 +177,10 @@
     <ClCompile Include="gui.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="tab_aimbot.cpp" />
+    <ClCompile Include="tab_silent.cpp" />
     <ClCompile Include="tab_settings.cpp" />
     <ClCompile Include="tab_visuals.cpp" />
+    <ClCompile Include="tab_player.cpp" />
     <ClCompile Include="tab_world.cpp" />
     <ClCompile Include="..\..\..\..\src\core\process.cpp" />
     <ClCompile Include="..\..\..\..\src\core\memory.cpp" />
@@ -191,6 +193,7 @@
     <ClCompile Include="..\..\..\..\src\features\esp.cpp" />
     <ClCompile Include="..\..\..\..\src\features\aimbot.cpp" />
     <ClCompile Include="..\..\..\..\src\features\movement.cpp" />
+    <ClCompile Include="..\..\..\..\src\features\world.cpp" />
     <ClCompile Include="..\..\..\..\src\features\preview.cpp" />
     <ClCompile Include="..\..\..\..\src\features\model.cpp" />
     <ClCompile Include="..\..\..\..\src\app\state.cpp" />

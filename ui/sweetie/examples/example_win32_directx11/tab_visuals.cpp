@@ -36,15 +36,25 @@ static void draw_esp_preview(ImVec2 pane_min, ImVec2 pane_max)
     const ImVec2 br(cx + w * 0.5f, y_center + h * 0.5f);
 
     const bool rainbow = s.rainbow.load();
+    const bool by_team = s.color_by_team.load();
     const uint32_t base_col = rainbow
         ? lit::features::esp::rainbow_color(ImGui::GetTime())
-        : s.color.load();
+        : by_team
+            ? lit::features::esp::team_color(1) // a stand-in team id just for the preview swatch
+            : s.color.load();
 
     if (s.glow.load())
         lit::features::esp::draw_glow(dl, tl.x, tl.y, br.x, br.y, base_col, 1.f);
 
-    if (s.fill.load()) {
-        dl->AddRectFilled(tl, br, lit::features::esp::with_alpha(base_col, 0.18f), 2.f);
+    if (s.chams_enabled.load()) {
+        const int style = s.chams_style.load();
+        const float a = s.chams_alpha.load();
+        if (style == 0) {
+            dl->AddRectFilled(tl, br, lit::features::esp::with_alpha(base_col, a), 2.f);
+        } else {
+            if (style == 2) dl->AddRectFilled(tl, br, lit::features::esp::with_alpha(base_col, a * 0.35f), 2.f);
+            dl->AddRect(tl, br, base_col, 2.f, 0, 1.4f);
+        }
     }
 
     if (s.boxes.load()) {
@@ -98,35 +108,56 @@ void ui::tabs::visuals(const TabCategory tab)
 
     auto& s = lit::features::settings().esp;
 
-    if (ui::begin_child_left("esp", 280))
+    bool rainbow = s.rainbow.load();
+    bool by_team = s.color_by_team.load();
+
+    // five focused panels instead of one jammed list: box style, chams (with its own
+    // style/alpha), color, markers/info, and the live preview - each panel sized to its
+    // own content so nothing has to cram checkboxes in to fit
+    if (ui::begin_child_left("esp - box", 100))
     {
         bool enabled    = s.enabled.load();
         bool boxes      = s.boxes.load();
         bool corner_box = s.corner_box.load();
-        bool fill       = s.fill.load();
-        bool glow       = s.glow.load();
-        bool rainbow    = s.rainbow.load();
-        bool health     = s.health.load();
-        bool names      = s.names.load();
-        bool distance   = s.distance.load();
-        bool tracers    = s.tracers.load();
         bool team_check = s.team_check.load();
-        bool fade       = s.fade_by_distance.load();
 
         if (ImGui::Checkbox("esp enabled", &enabled))    { s.enabled.store(enabled);       lit::app::config::save(); }
         if (ImGui::Checkbox("boxes",       &boxes))      { s.boxes.store(boxes);           lit::app::config::save(); }
         if (ImGui::Checkbox("corner box",  &corner_box)) { s.corner_box.store(corner_box); lit::app::config::save(); }
-        if (ImGui::Checkbox("fill chams",  &fill))       { s.fill.store(fill);             lit::app::config::save(); }
-        if (ImGui::Checkbox("glow chams",  &glow))       { s.glow.store(glow);             lit::app::config::save(); }
-        if (ImGui::Checkbox("rainbow",     &rainbow))    { s.rainbow.store(rainbow);       lit::app::config::save(); }
-        if (ImGui::Checkbox("health bar",  &health))     { s.health.store(health);         lit::app::config::save(); }
-        if (ImGui::Checkbox("names",       &names))      { s.names.store(names);           lit::app::config::save(); }
-        if (ImGui::Checkbox("distance",    &distance))   { s.distance.store(distance);     lit::app::config::save(); }
-        if (ImGui::Checkbox("tracers",     &tracers))    { s.tracers.store(tracers);       lit::app::config::save(); }
         if (ImGui::Checkbox("team check",  &team_check)) { s.team_check.store(team_check); lit::app::config::save(); }
-        if (ImGui::Checkbox("fade by distance", &fade))  { s.fade_by_distance.store(fade); lit::app::config::save(); }
+    }
+    ImGui::EndChild();
 
-        ImGui::BeginDisabled(rainbow);
+    if (ui::begin_child_left("esp - chams", 150))
+    {
+        bool chams_on = s.chams_enabled.load();
+        int  style    = s.chams_style.load();
+        float alpha   = s.chams_alpha.load();
+        bool glow     = s.glow.load();
+
+        if (ImGui::Checkbox("chams", &chams_on)) { s.chams_enabled.store(chams_on); lit::app::config::save(); }
+
+        ImGui::BeginDisabled(!chams_on);
+        static const char* kStyles[] = { "filled", "wireframe", "wireframe + fill" };
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::Combo("##chams_style", &style, kStyles, 3)) { s.chams_style.store(style); lit::app::config::save(); }
+
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::SliderFloat("##chams_alpha", &alpha, 0.05f, 1.f, "opacity %.2f"))
+            s.chams_alpha.store(alpha);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        ImGui::EndDisabled();
+
+        if (ImGui::Checkbox("glow chams", &glow)) { s.glow.store(glow); lit::app::config::save(); }
+    }
+    ImGui::EndChild();
+
+    if (ui::begin_child_left("esp - color", 130))
+    {
+        if (ImGui::Checkbox("rainbow",       &rainbow)) { s.rainbow.store(rainbow);       lit::app::config::save(); }
+        if (ImGui::Checkbox("color by team", &by_team)) { s.color_by_team.store(by_team); lit::app::config::save(); }
+
+        ImGui::BeginDisabled(rainbow || by_team);
         const ImVec4 cur_col = ImGui::ColorConvertU32ToFloat4(s.color.load());
         float col4[4] = { cur_col.x, cur_col.y, cur_col.z, cur_col.w };
         if (ImGui::ColorEdit4("esp color", col4,
@@ -138,7 +169,29 @@ void ui::tabs::visuals(const TabCategory tab)
     }
     ImGui::EndChild();
 
-    if (ui::begin_child_right("preview", 280))
+    if (ui::begin_child_left("esp - markers", 200))
+    {
+        bool health     = s.health.load();
+        bool names      = s.names.load();
+        bool distance   = s.distance.load();
+        bool tracers    = s.tracers.load();
+        bool skeleton   = s.skeleton.load();
+        bool head_dot   = s.head_dot.load();
+        bool off_arrows = s.offscreen_arrows.load();
+        bool fade       = s.fade_by_distance.load();
+
+        if (ImGui::Checkbox("health bar",  &health))     { s.health.store(health);         lit::app::config::save(); }
+        if (ImGui::Checkbox("names",       &names))      { s.names.store(names);           lit::app::config::save(); }
+        if (ImGui::Checkbox("distance",    &distance))   { s.distance.store(distance);     lit::app::config::save(); }
+        if (ImGui::Checkbox("tracers",     &tracers))    { s.tracers.store(tracers);       lit::app::config::save(); }
+        if (ImGui::Checkbox("skeleton",    &skeleton))   { s.skeleton.store(skeleton);     lit::app::config::save(); }
+        if (ImGui::Checkbox("head dot",    &head_dot))   { s.head_dot.store(head_dot);     lit::app::config::save(); }
+        if (ImGui::Checkbox("offscreen arrows", &off_arrows)) { s.offscreen_arrows.store(off_arrows); lit::app::config::save(); }
+        if (ImGui::Checkbox("fade by distance", &fade))  { s.fade_by_distance.store(fade); lit::app::config::save(); }
+    }
+    ImGui::EndChild();
+
+    if (ui::begin_child_right("preview", 620))
     {
         float d = s.max_distance.load();
         if (ImGui::SliderFloat("render distance", &d, 100.f, 10000.f, "%.0f"))

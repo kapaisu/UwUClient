@@ -27,9 +27,12 @@ set(UI_SRC
     "${EX_ROOT}/main.cpp"
     "${EX_ROOT}/gui.cpp"
     "${EX_ROOT}/tab_aimbot.cpp"
+    "${EX_ROOT}/tab_silent.cpp"
     "${EX_ROOT}/tab_visuals.cpp"
+    "${EX_ROOT}/tab_player.cpp"
     "${EX_ROOT}/tab_world.cpp"
     "${EX_ROOT}/tab_settings.cpp"
+    "${EX_ROOT}/splash.cpp"
 )
 
 # ---- Roblox layer --------------------------------------------------------
@@ -39,7 +42,18 @@ set(LIT_SRC
     "src/core/net.cpp"
     "src/roblox/roblox.cpp"
     "src/roblox/offsets.cpp"
+    "src/roblox/instance.cpp"
+    "src/app/state.cpp"
+    "src/app/overlay.cpp"
+    "src/app/config.cpp"
     "src/features/feature_manager.cpp"
+    "src/features/scene.cpp"
+    "src/features/aimbot.cpp"
+    "src/features/esp.cpp"
+    "src/features/movement.cpp"
+    "src/features/world.cpp"
+    "src/features/preview.cpp"
+    "src/features/model.cpp"
 )
 
 add_executable(lit WIN32 ${IMGUI_SRC} ${UI_SRC} ${LIT_SRC})
@@ -49,8 +63,9 @@ target_include_directories(lit PRIVATE
     "${UI_ROOT}/backends"
     "${EX_ROOT}"
     "${UI_ROOT}/examples/freetype/include"
-    "${UI_ROOT}/examples/nlohmann"
+    "${UI_ROOT}/examples"
     "src"
+    "vendor"
 )
 
 target_link_directories(lit PRIVATE

@@ -144,15 +144,62 @@ void refresh(bool force_network, std::string_view explicit_version) {
         }
     }
 
-    const std::wstring url =
-        L"https://offsets.imtheo.lol/" +
+    {
+        static const fs::path kLocalDumpRoot = LR"(C:\Users\Administrator\Desktop\Externals\Dump)";
+        std::error_code ec;
+
+        auto try_load = [&](const fs::path& p) -> bool {
+            std::ifstream f(p, std::ios::binary);
+            if (!f.good()) return false;
+            std::stringstream ss; ss << f.rdbuf();
+            std::string ver_out;
+            uint32_t count_out = 0;
+            if (!parse_json(ss.str(), ver_out, count_out) || count_out == 0) return false;
+
+            std::lock_guard lk(g_mtx);
+            g_status.source = Source::LocalDump;
+            g_status.count  = count_out;
+            if (!ver_out.empty()) g_status.version = ver_out;
+
+            if (!cache.empty()) {
+                std::ofstream cf(cache, std::ios::binary | std::ios::trunc);
+                if (cf.good()) cf << ss.str();
+            }
+            return true;
+        };
+
+        if (fs::exists(kLocalDumpRoot / version / L"Offsets.json", ec) &&
+            try_load(kLocalDumpRoot / version / L"Offsets.json")) {
+            return;
+        }
+
+        fs::path newest;
+        fs::file_time_type newest_t{};
+        if (fs::exists(kLocalDumpRoot, ec)) {
+            for (auto& e : fs::directory_iterator(kLocalDumpRoot, ec)) {
+                if (!e.is_directory()) continue;
+                if (e.path().filename().wstring().rfind(L"version-", 0) != 0) continue;
+                auto candidate = e.path() / L"Offsets.json";
+                if (!fs::exists(candidate, ec)) continue;
+                auto t = fs::last_write_time(e.path(), ec);
+                if (newest.empty() || t > newest_t) { newest_t = t; newest = candidate; }
+            }
+        }
+        if (!newest.empty() && try_load(newest)) return;
+    }
+
+    // FILL: set to your deployed Vercel domain once live
+    const std::wstring versioned_url =
+        L"https://uwu-offsets.vercel.app/" +
         std::wstring(version.begin(), version.end()) +
         L"/offsets.json";
 
-    std::string body = net::http_get(url);
+    std::string body = net::http_get(versioned_url);
+    if (body.empty()) body = net::http_get(L"https://uwu-offsets.vercel.app/offsets.json");
+
     if (body.empty()) {
         std::lock_guard lk(g_mtx);
-        g_status.error = "network fetch failed";
+        g_status.error = "network fetch failed (tried version-specific and fallback urls)";
         return;
     }
 

@@ -120,7 +120,7 @@ void ui::render_notification() {
 		ImVec2 text_size = ImGui::CalcTextSize(note.message.c_str());
 		ImGui::PopFont();
 
-		ImVec2 box_size(icon_size.x + text_size.x + 30.0f + right_padding, max(icon_size.y, text_size.y) + 10.0f);
+		ImVec2 box_size(icon_size.x + text_size.x + 30.0f + right_padding, std::max(icon_size.y, text_size.y) + 10.0f);
 
 		float target_y = viewport_pos.y + padding + total_offset;
 		if (note.target_y == 0.0f)
@@ -235,10 +235,10 @@ void ui::render_tabs_content()
 	ImVec2 window_size = ImGui::GetWindowSize();
 
 	ImVec2 content_pos(pos.x - 9, pos.y + 21);
-	ImVec2 content_size(ui::size.x + 18, 502);
+	ImVec2 content_size(ui::size.x + 18, 582);
 
-	static float current_width = 320.0f;
-	float target_width = has_scrollbar ? 312.0f : 320.0f;
+	static float current_width = 384.0f;
+	float target_width = has_scrollbar ? 376.0f : 384.0f;
 
 	float lerp_speed = 10.0f;
 	float delta = ImGui::GetIO().DeltaTime;
@@ -269,7 +269,9 @@ void ui::render_tabs_content()
 
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
 			ui::tabs::aimbot(tab);
+			ui::tabs::silent(tab);
 			ui::tabs::visuals(tab);
+			ui::tabs::player(tab);
 			ui::tabs::world(tab);
 			ui::tabs::settings(tab);
 			ImGui::PopStyleVar();
@@ -584,15 +586,23 @@ void ui::initialize_tabs()
 		});
 
 	categories.push_back(TabCategory{
-		"visuals", "B"
+		"silent", "B"
 		});
 
 	categories.push_back(TabCategory{
-		"world", "C"
+		"visuals", "C"
 		});
 
 	categories.push_back(TabCategory{
-		"settings", "D"
+		"player", "D"
+		});
+
+	categories.push_back(TabCategory{
+		"world", "E"
+		});
+
+	categories.push_back(TabCategory{
+		"settings", "F"
 		});
 
 	tab_lerp_values.resize(categories.size(), 0.0f);

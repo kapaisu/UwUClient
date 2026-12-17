@@ -116,8 +116,9 @@ void ui::tabs::settings(const TabCategory tab)
 
         const char* src = "none";
         switch (os.source) {
-            case lit::roblox::offsets::Source::Cache:   src = "cache";   break;
-            case lit::roblox::offsets::Source::Network: src = "network"; break;
+            case lit::roblox::offsets::Source::Cache:     src = "cache";      break;
+            case lit::roblox::offsets::Source::Network:   src = "network";    break;
+            case lit::roblox::offsets::Source::LocalDump: src = "local dump"; break;
             default: break;
         }
 
@@ -139,6 +140,7 @@ void ui::tabs::settings(const TabCategory tab)
         ImGui::Text("camera:   0x%llX", (unsigned long long)c.camera);
         ImGui::Text("players:  0x%llX", (unsigned long long)c.players);
         ImGui::Text("localplr: 0x%llX", (unsigned long long)c.local_player);
+        ImGui::Text("mousesvc: 0x%llX", (unsigned long long)c.mouse_service);
 
         ImGui::Separator();
 

@@ -80,14 +80,20 @@ json build_json() {
         {"enabled",      e.enabled     .load()},
         {"boxes",        e.boxes       .load()},
         {"corner_box",   e.corner_box  .load()},
-        {"fill",         e.fill        .load()},
+        {"chams_enabled", e.chams_enabled.load()},
+        {"chams_style",   e.chams_style  .load()},
+        {"chams_alpha",   e.chams_alpha  .load()},
         {"glow",         e.glow        .load()},
         {"rainbow",      e.rainbow     .load()},
+        {"color_by_team", e.color_by_team.load()},
         {"color",        e.color       .load()},
         {"health",       e.health      .load()},
         {"names",        e.names       .load()},
         {"distance",     e.distance    .load()},
         {"tracers",      e.tracers     .load()},
+        {"skeleton",     e.skeleton    .load()},
+        {"head_dot",     e.head_dot    .load()},
+        {"offscreen_arrows", e.offscreen_arrows.load()},
         {"team_check",   e.team_check  .load()},
         {"fade_by_distance", e.fade_by_distance.load()},
         {"max_distance", e.max_distance.load()},
@@ -101,13 +107,33 @@ json build_json() {
         {"jump_power",    m.jump_power   .load()},
         {"fly_speed",     m.fly_speed    .load()},
     };
+    auto& w = features::settings().world;
+    j["world"] = {
+        {"fog_enabled",             w.fog_enabled            .load()},
+        {"fog_color",               w.fog_color              .load()},
+        {"fog_start",               w.fog_start              .load()},
+        {"fog_end",                 w.fog_end                .load()},
+        {"time_enabled",            w.time_enabled           .load()},
+        {"clock_time",              w.clock_time             .load()},
+        {"brightness_enabled",      w.brightness_enabled     .load()},
+        {"brightness",              w.brightness             .load()},
+        {"ambient_enabled",         w.ambient_enabled        .load()},
+        {"ambient_color",           w.ambient_color          .load()},
+        {"outdoor_ambient_enabled", w.outdoor_ambient_enabled.load()},
+        {"outdoor_ambient_color",   w.outdoor_ambient_color  .load()},
+        {"shadows_disabled",        w.shadows_disabled       .load()},
+        {"sky_enabled",             w.sky_enabled            .load()},
+        {"star_count",              w.star_count             .load()},
+        {"sun_angular_size",        w.sun_angular_size       .load()},
+        {"moon_angular_size",       w.moon_angular_size      .load()},
+    };
     auto& a = features::settings().aimbot;
     j["aimbot"] = {
         {"enabled",      a.enabled     .load()},
-        {"silent",       a.silent      .load()},
         {"sticky",       a.sticky      .load()},
         {"team_check",   a.team_check  .load()},
         {"draw_fov",     a.draw_fov    .load()},
+        {"aim_at_center", a.aim_at_center.load()},
         {"aim_mode",     a.aim_mode    .load()},
         {"aim_key",      a.aim_key     .load()},
         {"hitbox",       a.hitbox      .load()},
@@ -116,6 +142,19 @@ json build_json() {
         {"sensitivity",  a.sensitivity .load()},
         {"prediction",   a.prediction  .load()},
         {"max_distance", a.max_distance.load()},
+    };
+    auto& sa = features::settings().silent_aim;
+    j["silent_aim"] = {
+        {"enabled",      sa.enabled     .load()},
+        {"always_on",    sa.always_on   .load()},
+        {"team_check",   sa.team_check  .load()},
+        {"visualizer",   sa.visualizer  .load()},
+        {"aim_at_center", sa.aim_at_center.load()},
+        {"key",          sa.key         .load()},
+        {"hitbox",       sa.hitbox      .load()},
+        {"fov",          sa.fov         .load()},
+        {"prediction",   sa.prediction  .load()},
+        {"max_distance", sa.max_distance.load()},
     };
     auto& c = features::settings().misc;
     j["misc"] = {
@@ -143,14 +182,20 @@ void apply_json(const json& j) {
         if (e.contains("enabled"))      s.enabled     .store(e["enabled"].get<bool>());
         if (e.contains("boxes"))        s.boxes       .store(e["boxes"].get<bool>());
         if (e.contains("corner_box"))   s.corner_box  .store(e["corner_box"].get<bool>());
-        if (e.contains("fill"))         s.fill        .store(e["fill"].get<bool>());
+        if (e.contains("chams_enabled")) s.chams_enabled.store(e["chams_enabled"].get<bool>());
+        if (e.contains("chams_style"))   s.chams_style  .store(e["chams_style"].get<int>());
+        if (e.contains("chams_alpha"))   s.chams_alpha  .store(e["chams_alpha"].get<float>());
         if (e.contains("glow"))         s.glow        .store(e["glow"].get<bool>());
         if (e.contains("rainbow"))      s.rainbow     .store(e["rainbow"].get<bool>());
+        if (e.contains("color_by_team")) s.color_by_team.store(e["color_by_team"].get<bool>());
         if (e.contains("color"))        s.color       .store(e["color"].get<uint32_t>());
         if (e.contains("health"))       s.health      .store(e["health"].get<bool>());
         if (e.contains("names"))        s.names       .store(e["names"].get<bool>());
         if (e.contains("distance"))     s.distance    .store(e["distance"].get<bool>());
         if (e.contains("tracers"))      s.tracers     .store(e["tracers"].get<bool>());
+        if (e.contains("skeleton"))     s.skeleton    .store(e["skeleton"].get<bool>());
+        if (e.contains("head_dot"))     s.head_dot    .store(e["head_dot"].get<bool>());
+        if (e.contains("offscreen_arrows")) s.offscreen_arrows.store(e["offscreen_arrows"].get<bool>());
         if (e.contains("team_check"))   s.team_check  .store(e["team_check"].get<bool>());
         if (e.contains("fade_by_distance")) s.fade_by_distance.store(e["fade_by_distance"].get<bool>());
         if (e.contains("max_distance")) s.max_distance.store(e["max_distance"].get<float>());
@@ -165,14 +210,35 @@ void apply_json(const json& j) {
         if (m.contains("jump_power"))   s.jump_power   .store(m["jump_power"].get<float>());
         if (m.contains("fly_speed"))    s.fly_speed    .store(m["fly_speed"].get<float>());
     }
+    if (j.contains("world")) {
+        const auto& w = j["world"];
+        auto& s = features::settings().world;
+        if (w.contains("fog_enabled"))             s.fog_enabled            .store(w["fog_enabled"].get<bool>());
+        if (w.contains("fog_color"))               s.fog_color              .store(w["fog_color"].get<uint32_t>());
+        if (w.contains("fog_start"))                s.fog_start              .store(w["fog_start"].get<float>());
+        if (w.contains("fog_end"))                  s.fog_end                .store(w["fog_end"].get<float>());
+        if (w.contains("time_enabled"))             s.time_enabled           .store(w["time_enabled"].get<bool>());
+        if (w.contains("clock_time"))               s.clock_time             .store(w["clock_time"].get<float>());
+        if (w.contains("brightness_enabled"))       s.brightness_enabled     .store(w["brightness_enabled"].get<bool>());
+        if (w.contains("brightness"))               s.brightness             .store(w["brightness"].get<float>());
+        if (w.contains("ambient_enabled"))          s.ambient_enabled        .store(w["ambient_enabled"].get<bool>());
+        if (w.contains("ambient_color"))            s.ambient_color          .store(w["ambient_color"].get<uint32_t>());
+        if (w.contains("outdoor_ambient_enabled"))  s.outdoor_ambient_enabled.store(w["outdoor_ambient_enabled"].get<bool>());
+        if (w.contains("outdoor_ambient_color"))    s.outdoor_ambient_color  .store(w["outdoor_ambient_color"].get<uint32_t>());
+        if (w.contains("shadows_disabled"))         s.shadows_disabled       .store(w["shadows_disabled"].get<bool>());
+        if (w.contains("sky_enabled"))              s.sky_enabled            .store(w["sky_enabled"].get<bool>());
+        if (w.contains("star_count"))               s.star_count             .store(w["star_count"].get<float>());
+        if (w.contains("sun_angular_size"))         s.sun_angular_size       .store(w["sun_angular_size"].get<float>());
+        if (w.contains("moon_angular_size"))        s.moon_angular_size      .store(w["moon_angular_size"].get<float>());
+    }
     if (j.contains("aimbot")) {
         const auto& a = j["aimbot"];
         auto& s = features::settings().aimbot;
         if (a.contains("enabled"))      s.enabled     .store(a["enabled"].get<bool>());
-        if (a.contains("silent"))       s.silent      .store(a["silent"].get<bool>());
         if (a.contains("sticky"))       s.sticky      .store(a["sticky"].get<bool>());
         if (a.contains("team_check"))   s.team_check  .store(a["team_check"].get<bool>());
         if (a.contains("draw_fov"))     s.draw_fov    .store(a["draw_fov"].get<bool>());
+        if (a.contains("aim_at_center")) s.aim_at_center.store(a["aim_at_center"].get<bool>());
         if (a.contains("aim_mode"))     s.aim_mode    .store(a["aim_mode"].get<int>());
         if (a.contains("aim_key"))      s.aim_key     .store(a["aim_key"].get<int>());
         if (a.contains("hitbox"))       s.hitbox      .store(a["hitbox"].get<int>());
@@ -181,6 +247,20 @@ void apply_json(const json& j) {
         if (a.contains("sensitivity"))  s.sensitivity .store(a["sensitivity"].get<float>());
         if (a.contains("prediction"))   s.prediction  .store(a["prediction"].get<float>());
         if (a.contains("max_distance")) s.max_distance.store(a["max_distance"].get<float>());
+    }
+    if (j.contains("silent_aim")) {
+        const auto& sa = j["silent_aim"];
+        auto& s = features::settings().silent_aim;
+        if (sa.contains("enabled"))      s.enabled     .store(sa["enabled"].get<bool>());
+        if (sa.contains("always_on"))    s.always_on   .store(sa["always_on"].get<bool>());
+        if (sa.contains("team_check"))   s.team_check  .store(sa["team_check"].get<bool>());
+        if (sa.contains("visualizer"))   s.visualizer  .store(sa["visualizer"].get<bool>());
+        if (sa.contains("aim_at_center")) s.aim_at_center.store(sa["aim_at_center"].get<bool>());
+        if (sa.contains("key"))          s.key         .store(sa["key"].get<int>());
+        if (sa.contains("hitbox"))       s.hitbox      .store(sa["hitbox"].get<int>());
+        if (sa.contains("fov"))          s.fov         .store(sa["fov"].get<float>());
+        if (sa.contains("prediction"))   s.prediction  .store(sa["prediction"].get<float>());
+        if (sa.contains("max_distance")) s.max_distance.store(sa["max_distance"].get<float>());
     }
     if (j.contains("misc")) {
         const auto& c = j["misc"];

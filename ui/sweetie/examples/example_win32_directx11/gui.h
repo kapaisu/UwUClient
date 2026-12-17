@@ -59,7 +59,7 @@ static std::unordered_map<ImGuiID, MinimizeData> minimize_data;
 
 namespace ui
 {
-    inline ImVec2 size = ImVec2(674, 560);
+    inline ImVec2 size = ImVec2(820, 640);
     const float rounding = 6.f;
 
     void initialize_fonts();
@@ -101,6 +101,7 @@ namespace ui
         void aimbot(const TabCategory tab);
         void silent(const TabCategory tab);
         void visuals(const TabCategory tab);
+        void player(const TabCategory tab);
         void world(const TabCategory tab);
         void settings(const TabCategory tab);
     };

@@ -34,7 +34,7 @@ void inject() {
             st.progress.store(p);
         }
         if (!attached) {
-            st.message = "roblox not found — launch it and try again";
+            st.message = "roblox not found, launch it and try again";
             st.stage.store(Stage::Splash);
             return;
         }

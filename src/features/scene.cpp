@@ -5,6 +5,9 @@
 #include "../roblox/instance.h"
 #include "../core/memory.h"
 
+#include <algorithm>
+#include <unordered_map>
+
 namespace lit::features {
 
 SceneSnapshot& scene() {
@@ -31,12 +34,24 @@ void SceneSnapshot::read(std::vector<Entity>& out_entities, Camera& out_camera) 
 
 namespace {
 
-bool read_part(uintptr_t character, std::string_view part_name,
-               float& x, float& y, float& z,
-               float& vx, float& vy, float& vz)
-{
-    if (!character) return false;
-    uintptr_t part = roblox::instance::find_child_by_name(character, part_name);
+// one children() walk per character per refresh instead of a fresh tree walk for every
+// single named part - skeleton alone needs up to 11 parts, so this is the difference
+// between ~1 walk and ~15 walks per entity per tick
+std::unordered_map<std::string, uintptr_t> named_children(uintptr_t inst) {
+    std::unordered_map<std::string, uintptr_t> out;
+    for (auto c : roblox::instance::children(inst)) {
+        auto n = roblox::instance::name(c);
+        if (!n.empty()) out.emplace(std::move(n), c);
+    }
+    return out;
+}
+
+uintptr_t find(const std::unordered_map<std::string, uintptr_t>& parts, std::string_view name) {
+    auto it = parts.find(std::string(name));
+    return it == parts.end() ? 0 : it->second;
+}
+
+bool read_part_pos(uintptr_t part, float& x, float& y, float& z, float& vx, float& vy, float& vz) {
     if (!part) return false;
     const uint32_t o_prim = roblox::offsets::get("BasePart", "Primitive");
     const uint32_t o_pos  = roblox::offsets::get("Primitive", "Position");
@@ -56,52 +71,82 @@ bool read_part(uintptr_t character, std::string_view part_name,
     return true;
 }
 
-bool read_root_position(uintptr_t character, float& x, float& y, float& z) {
-    float vx, vy, vz;
-    return read_part(character, "HumanoidRootPart", x, y, z, vx, vy, vz)
-        || read_part(character, "Torso",           x, y, z, vx, vy, vz)
-        || read_part(character, "UpperTorso",      x, y, z, vx, vy, vz);
+// real per-part width/depth so chams thickness matches each avatar's actual block sizes
+// instead of one ratio guessed off total body height - offset name is the one piece to
+// re-verify against a fresh dump if chams ever render as uniformly-thin tubes again
+bool read_part_width(uintptr_t part, float& out_width) {
+    if (!part) return false;
+    const uint32_t o_size = roblox::offsets::get("BasePart", "Size");
+    if (!o_size) return false;
+    float s[3]{};
+    if (!memory::read_raw(roblox::ctx().proc, part + o_size, s, sizeof(s))) return false;
+    out_width = std::max(s[0], s[2]);
+    return true;
 }
 
-bool read_aim_part(uintptr_t character, int hitbox,
+Bone read_bone(const std::unordered_map<std::string, uintptr_t>& parts, std::string_view name) {
+    Bone b;
+    float vx, vy, vz;
+    const uintptr_t part = find(parts, name);
+    b.valid = read_part_pos(part, b.x, b.y, b.z, vx, vy, vz);
+    if (b.valid) read_part_width(part, b.width);
+    return b;
+}
+
+bool read_part(const std::unordered_map<std::string, uintptr_t>& parts, std::string_view part_name,
+               float& x, float& y, float& z,
+               float& vx, float& vy, float& vz)
+{
+    return read_part_pos(find(parts, part_name), x, y, z, vx, vy, vz);
+}
+
+bool read_root_position(const std::unordered_map<std::string, uintptr_t>& parts, float& x, float& y, float& z) {
+    float vx, vy, vz;
+    return read_part(parts, "HumanoidRootPart", x, y, z, vx, vy, vz)
+        || read_part(parts, "Torso",           x, y, z, vx, vy, vz)
+        || read_part(parts, "UpperTorso",      x, y, z, vx, vy, vz);
+}
+
+bool read_aim_part(const std::unordered_map<std::string, uintptr_t>& parts, int hitbox,
                    float& x, float& y, float& z,
                    float& vx, float& vy, float& vz)
 {
     vx = vy = vz = 0.f;
     switch (hitbox) {
         case 0:
-            if (read_part(character, "Head", x, y, z, vx, vy, vz)) return true;
+            if (read_part(parts, "Head", x, y, z, vx, vy, vz)) return true;
             break;
         case 1:
-            if (read_part(character, "Head", x, y, z, vx, vy, vz)) { y -= 0.5f; return true; }
+            if (read_part(parts, "Head", x, y, z, vx, vy, vz)) { y -= 0.5f; return true; }
             break;
         case 2:
-            if (read_part(character, "UpperTorso", x, y, z, vx, vy, vz)) return true;
-            if (read_part(character, "Torso",      x, y, z, vx, vy, vz)) return true;
+            if (read_part(parts, "UpperTorso", x, y, z, vx, vy, vz)) return true;
+            if (read_part(parts, "Torso",      x, y, z, vx, vy, vz)) return true;
             break;
         case 3:
-            if (read_part(character, "LowerTorso", x, y, z, vx, vy, vz)) return true;
-            if (read_part(character, "Torso",      x, y, z, vx, vy, vz)) { y -= 1.0f; return true; }
+            if (read_part(parts, "LowerTorso", x, y, z, vx, vy, vz)) return true;
+            if (read_part(parts, "Torso",      x, y, z, vx, vy, vz)) { y -= 1.0f; return true; }
             break;
         default: break;
     }
 
-    return read_part(character, "HumanoidRootPart", x, y, z, vx, vy, vz)
-        || read_part(character, "Torso",           x, y, z, vx, vy, vz)
-        || read_part(character, "UpperTorso",      x, y, z, vx, vy, vz);
+    return read_part(parts, "HumanoidRootPart", x, y, z, vx, vy, vz)
+        || read_part(parts, "Torso",           x, y, z, vx, vy, vz)
+        || read_part(parts, "UpperTorso",      x, y, z, vx, vy, vz);
 }
 
-bool read_humanoid(uintptr_t character, float& health, float& max_health) {
-    if (!character) return false;
-
-    uintptr_t hum = roblox::instance::find_child_by_class(character, "Humanoid");
-    if (!hum) hum = roblox::instance::find_child_by_name(character, "Humanoid");
+bool read_humanoid(const std::unordered_map<std::string, uintptr_t>& parts, uintptr_t character,
+                   float& health, float& max_health, int& rig_type) {
+    uintptr_t hum = find(parts, "Humanoid");
+    if (!hum && character) hum = roblox::instance::find_child_by_class(character, "Humanoid");
     if (!hum) return false;
     const uint32_t o_h  = roblox::offsets::get("Humanoid", "Health");
     const uint32_t o_mh = roblox::offsets::get("Humanoid", "MaxHealth");
+    const uint32_t o_rt = roblox::offsets::get("Humanoid", "RigType");
     if (!o_h || !o_mh) return false;
     health     = memory::read<float>(roblox::ctx().proc, hum + o_h);
     max_health = memory::read<float>(roblox::ctx().proc, hum + o_mh);
+    rig_type   = o_rt ? memory::read<int>(roblox::ctx().proc, hum + o_rt) : 0;
     return true;
 }
 
@@ -149,9 +194,10 @@ void read_camera(Camera& out) {
 
 void refresh_scene() {
 
-    const bool esp_on = settings().esp.enabled.load();
-    const bool aim_on = settings().aimbot.enabled.load();
-    if (!esp_on && !aim_on) {
+    const bool esp_on    = settings().esp.enabled.load();
+    const bool aim_on    = settings().aimbot.enabled.load();
+    const bool silent_on = settings().silent_aim.enabled.load();
+    if (!esp_on && !aim_on && !silent_on) {
         scene().write({}, Camera{});
         return;
     }
@@ -173,7 +219,8 @@ void refresh_scene() {
         ? memory::read<uintptr_t>(roblox::ctx().proc, local + o_team)
         : 0;
 
-    const int aim_hitbox = settings().aimbot.hitbox.load();
+    const int aim_hitbox    = settings().aimbot.hitbox.load();
+    const int silent_hitbox = settings().silent_aim.hitbox.load();
 
     Camera cam{};
     read_camera(cam);
@@ -189,19 +236,50 @@ void refresh_scene() {
             roblox::ctx().proc, player + o_model);
         if (!character) { ++diag.no_model; continue; }
 
+        const auto parts = named_children(character);
+
         Entity e{};
         e.player = player;
         e.team = (o_team ? memory::read<uintptr_t>(roblox::ctx().proc, player + o_team) : 0);
 
-        if (!read_root_position(character, e.x, e.y, e.z)) { ++diag.no_root; continue; }
-        if (!read_aim_part(character, aim_hitbox,
+        if (!read_root_position(parts, e.x, e.y, e.z)) { ++diag.no_root; continue; }
+        if (!read_aim_part(parts, aim_hitbox,
                            e.aim_x, e.aim_y, e.aim_z,
                            e.vx, e.vy, e.vz)) {
             e.aim_x = e.x; e.aim_y = e.y; e.aim_z = e.z;
         }
-        read_humanoid(character, e.health, e.max_health);
+        {
+            float svx, svy, svz;
+            if (!read_aim_part(parts, silent_hitbox,
+                               e.silent_aim_x, e.silent_aim_y, e.silent_aim_z,
+                               svx, svy, svz)) {
+                e.silent_aim_x = e.x; e.silent_aim_y = e.y; e.silent_aim_z = e.z;
+            }
+        }
+        read_humanoid(parts, character, e.health, e.max_health, e.rig_type);
         if (e.max_health <= 0.f) { e.health = 0.f; e.max_health = 100.f; }
         e.name = roblox::instance::name(player);
+
+        e.head = read_bone(parts, "Head");
+        if (e.rig_type == 1) {
+            e.upper_torso = read_bone(parts, "UpperTorso");
+            e.lower_torso = read_bone(parts, "LowerTorso");
+            e.l_up_arm    = read_bone(parts, "LeftUpperArm");
+            e.r_up_arm    = read_bone(parts, "RightUpperArm");
+            e.l_hand      = read_bone(parts, "LeftHand");
+            e.r_hand      = read_bone(parts, "RightHand");
+            e.l_up_leg    = read_bone(parts, "LeftUpperLeg");
+            e.r_up_leg    = read_bone(parts, "RightUpperLeg");
+            e.l_foot      = read_bone(parts, "LeftFoot");
+            e.r_foot      = read_bone(parts, "RightFoot");
+        } else {
+            e.torso = read_bone(parts, "Torso");
+            e.l_arm = read_bone(parts, "Left Arm");
+            e.r_arm = read_bone(parts, "Right Arm");
+            e.l_leg = read_bone(parts, "Left Leg");
+            e.r_leg = read_bone(parts, "Right Leg");
+        }
+
         ++diag.added;
         ents.emplace_back(std::move(e));
     }

@@ -6,7 +6,7 @@
 
 namespace lit::roblox::offsets {
 
-enum class Source { None, Cache, Network };
+enum class Source { None, Cache, Network, LocalDump };
 
 struct Status {
     Source      source = Source::None;

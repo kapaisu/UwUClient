@@ -1,3 +1,5 @@
+#define IMGUI_DEFINE_MATH_OPERATORS
+
 #include "gui.h"
 #include "gui_colors.h"
 #include "blur/directx_blur.h"
@@ -12,8 +14,6 @@
 #include "../../../../src/app/overlay.h"
 #include "../../../../src/app/config.h"
 #include "splash.h"
-
-#define IMGUI_DEFINE_MATH_OPERATORS
 
 bool CreateDeviceD3D(HWND hWnd);
 void CleanupDeviceD3D();
@@ -111,6 +111,7 @@ int main(int, char**)
 
         lit::features::esp::draw(ImGui::GetBackgroundDrawList());
         lit::features::aimbot::draw(ImGui::GetBackgroundDrawList());
+        lit::features::aimbot::draw_silent(ImGui::GetBackgroundDrawList());
 
         if (lit::app::overlay::menu_visible())
         {
