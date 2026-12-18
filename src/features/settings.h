@@ -74,6 +74,9 @@ struct Movement {
     std::atomic<float> walk_speed{16.f};
     std::atomic<float> jump_power{50.f};
     std::atomic<float> fly_speed{60.f};
+
+    std::atomic<bool>  click_teleport{false};
+    std::atomic<int>   click_teleport_key{0x04};
 };
 
 // fog/lighting/sky tweaks - reads/writes Lighting and Lighting.Sky directly, so these persist
@@ -102,6 +105,33 @@ struct World {
     std::atomic<float> star_count{3000.f};
     std::atomic<float> sun_angular_size{21.f};
     std::atomic<float> moon_angular_size{11.f};
+
+    std::atomic<bool>  sky_orientation_enabled{false};
+    std::atomic<float> sky_orientation_x{0.f};
+    std::atomic<float> sky_orientation_y{0.f};
+    std::atomic<float> sky_orientation_z{0.f};
+
+    std::atomic<bool>  exposure_enabled{false};
+    std::atomic<float> exposure_compensation{0.f};
+
+    std::atomic<bool>  env_scale_enabled{false};
+    std::atomic<float> env_diffuse_scale{0.f};
+    std::atomic<float> env_specular_scale{0.f};
+
+    std::atomic<bool>  color_shift_enabled{false};
+    std::atomic<uint32_t> color_shift_top{0xFF000000u};
+    std::atomic<uint32_t> color_shift_bottom{0xFF000000u};
+
+    std::atomic<bool>  latitude_enabled{false};
+    std::atomic<float> geographic_latitude{41.73f};
+
+    std::atomic<bool>  atmosphere_enabled{false};
+    std::atomic<float> atmosphere_density{0.f};
+    std::atomic<float> atmosphere_offset{0.f};
+    std::atomic<float> atmosphere_decay{0.f};
+    std::atomic<float> atmosphere_glare{0.f};
+    std::atomic<float> atmosphere_haze{0.f};
+    std::atomic<uint32_t> atmosphere_color{0xFFFFFFFFu};
 };
 
 struct Misc {

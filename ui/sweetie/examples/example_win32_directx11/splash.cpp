@@ -54,13 +54,13 @@ bool ui::render_splash()
     if (stage == Stage::Ready) return false;
 
     ImGui::SetNextWindowSize(ImVec2(ui::size));
-    ImGui::Begin("lit", nullptr,
+    ImGui::Begin("uwuclient", nullptr,
         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoBringToFrontOnFocus);
     {
         ui::render_background();
         ui::render_title();
-        ui::render_title_cheat("lit");
+        ui::render_title_cheat("uwuclient");
         ui::render_build_date();
         ui::render_outline();
         ui::render_watermark();

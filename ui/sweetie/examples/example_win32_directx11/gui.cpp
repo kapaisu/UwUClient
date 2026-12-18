@@ -229,6 +229,22 @@ bool ui::begin_child_right(const char* id, int height)
 	return ret;
 }
 
+bool ui::begin_child_full(const char* id, int height)
+{
+	ImGui::SetCursorPos(ImVec2(base_pos_left.x, base_pos_left.y + left_cursor_y));
+	float full_width = child_width * 2.0f + spacing_x;
+	bool ret = ImGui::BeginChild(id, id, ImVec2(full_width, height), true, ImGuiWindowFlags_NoScrollbar);
+	ImVec2 child_size = ImGui::GetWindowSize();
+	float child_height = child_size.y;
+
+	if (ret) {
+		left_cursor_y += child_height + spacing_y;
+		right_cursor_y = left_cursor_y;
+	}
+
+	return ret;
+}
+
 void ui::render_tabs_content()
 {
 	ImVec2 pos = ImGui::GetWindowPos();

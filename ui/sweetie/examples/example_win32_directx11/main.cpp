@@ -9,10 +9,10 @@
 #include "../../../../src/features/feature_manager.h"
 #include "../../../../src/features/esp.h"
 #include "../../../../src/features/aimbot.h"
-#include "../../../../src/features/preview.h"
 #include "../../../../src/app/state.h"
 #include "../../../../src/app/overlay.h"
 #include "../../../../src/app/config.h"
+#include "../../../../src/app/update.h"
 #include "splash.h"
 
 bool CreateDeviceD3D(HWND hWnd);
@@ -27,16 +27,19 @@ int main(int, char**)
 {
     ImGui_ImplWin32_EnableDpiAwareness();
 
+    if (lit::app::update::check_and_apply())
+        return 0;
+
     lit::app::config::load();
 
     lit::features::start();
 
-    WNDCLASSEXW wc = { sizeof(wc), CS_CLASSDC, WndProc, 0L, 0L, GetModuleHandle(nullptr), nullptr, nullptr, nullptr, nullptr, L"lit", nullptr };
+    WNDCLASSEXW wc = { sizeof(wc), CS_CLASSDC, WndProc, 0L, 0L, GetModuleHandle(nullptr), nullptr, nullptr, nullptr, nullptr, L"uwuclient", nullptr };
     ::RegisterClassExW(&wc);
 
     HWND hwnd = ::CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-        wc.lpszClassName, L"lit", WS_POPUP,
+        wc.lpszClassName, L"uwuclient", WS_POPUP,
         0, 0,
         GetSystemMetrics(SM_CXSCREEN),
         GetSystemMetrics(SM_CYSCREEN),
@@ -71,8 +74,6 @@ int main(int, char**)
 
     ImGui_ImplWin32_Init(hwnd);
     ImGui_ImplDX11_Init(g_pd3dDevice, g_pd3dDeviceContext);
-
-    lit::features::preview::init(g_pd3dDevice, g_pd3dDeviceContext);
 
     ImVec4 clear_color = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
 
@@ -122,13 +123,13 @@ int main(int, char**)
 
             } else {
                 ImGui::SetNextWindowSize(ImVec2(ui::size));
-                ImGui::Begin("lit", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoBringToFrontOnFocus);
+                ImGui::Begin("uwuclient", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoBringToFrontOnFocus);
                 {
                     draw_background_blur(ImGui::GetBackgroundDrawList(), g_pSwapChain, g_pd3dDevice, g_pd3dDeviceContext, ImGui::GetWindowPos(), ImGui::GetWindowPos() + ImGui::GetWindowSize(), 6.f);
 
                     ui::render_background();
                     ui::render_title();
-                    ui::render_title_cheat("lit");
+                    ui::render_title_cheat("uwuclient");
                     ui::render_build_date();
                     ui::render_tabs_content();
                     ui::render_tabs(ImGui::GetIO().DeltaTime);
@@ -151,7 +152,6 @@ int main(int, char**)
 
     lit::app::config::save();
     lit::features::stop();
-    lit::features::preview::shutdown();
     lit::roblox::detach();
 
     ImGui_ImplDX11_Shutdown();

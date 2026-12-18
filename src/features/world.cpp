@@ -34,6 +34,13 @@ void write_bool(uintptr_t inst, const char* klass, const char* field, bool v) {
     memory::write_raw(roblox::ctx().proc, inst + o, &b, sizeof(b));
 }
 
+void write_vec3(uintptr_t inst, const char* klass, const char* field, float x, float y, float z) {
+    const uint32_t o = roblox::offsets::get(klass, field);
+    if (!o || !inst) return;
+    float v[3] = { x, y, z };
+    memory::write_raw(roblox::ctx().proc, inst + o, v, sizeof(v));
+}
+
 }
 
 void tick() {
@@ -66,6 +73,35 @@ void tick() {
         write_float(c.sky, "Sky", "StarCount",       s.star_count.load());
         write_float(c.sky, "Sky", "SunAngularSize",  s.sun_angular_size.load());
         write_float(c.sky, "Sky", "MoonAngularSize", s.moon_angular_size.load());
+    }
+
+    if (c.sky && s.sky_orientation_enabled.load())
+        write_vec3(c.sky, "Sky", "SkyboxOrientation",
+                   s.sky_orientation_x.load(), s.sky_orientation_y.load(), s.sky_orientation_z.load());
+
+    if (s.exposure_enabled.load())
+        write_float(c.lighting, "Lighting", "ExposureCompensation", s.exposure_compensation.load());
+
+    if (s.env_scale_enabled.load()) {
+        write_float(c.lighting, "Lighting", "EnvironmentDiffuseScale",  s.env_diffuse_scale.load());
+        write_float(c.lighting, "Lighting", "EnvironmentSpecularScale", s.env_specular_scale.load());
+    }
+
+    if (s.color_shift_enabled.load()) {
+        write_color(c.lighting, "Lighting", "ColorShift_Top",    s.color_shift_top.load());
+        write_color(c.lighting, "Lighting", "ColorShift_Bottom", s.color_shift_bottom.load());
+    }
+
+    if (s.latitude_enabled.load())
+        write_float(c.lighting, "Lighting", "GeographicLatitude", s.geographic_latitude.load());
+
+    if (c.atmosphere && s.atmosphere_enabled.load()) {
+        write_float(c.atmosphere, "Atmosphere", "Density", s.atmosphere_density.load());
+        write_float(c.atmosphere, "Atmosphere", "Offset",  s.atmosphere_offset.load());
+        write_float(c.atmosphere, "Atmosphere", "Decay",   s.atmosphere_decay.load());
+        write_float(c.atmosphere, "Atmosphere", "Glare",   s.atmosphere_glare.load());
+        write_float(c.atmosphere, "Atmosphere", "Haze",    s.atmosphere_haze.load());
+        write_color(c.atmosphere, "Atmosphere", "Color",   s.atmosphere_color.load());
     }
 }
 

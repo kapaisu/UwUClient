@@ -40,20 +40,20 @@ set(LIT_SRC
     "src/core/process.cpp"
     "src/core/memory.cpp"
     "src/core/net.cpp"
+    "src/core/log.cpp"
     "src/roblox/roblox.cpp"
     "src/roblox/offsets.cpp"
     "src/roblox/instance.cpp"
     "src/app/state.cpp"
     "src/app/overlay.cpp"
     "src/app/config.cpp"
+    "src/app/update.cpp"
     "src/features/feature_manager.cpp"
     "src/features/scene.cpp"
     "src/features/aimbot.cpp"
     "src/features/esp.cpp"
     "src/features/movement.cpp"
     "src/features/world.cpp"
-    "src/features/preview.cpp"
-    "src/features/model.cpp"
 )
 
 add_executable(lit WIN32 ${IMGUI_SRC} ${UI_SRC} ${LIT_SRC})
@@ -88,5 +88,6 @@ if(MSVC)
     target_compile_options(lit PRIVATE /MP /W3 /permissive-)
     set_target_properties(lit PROPERTIES
         LINK_FLAGS "/ENTRY:mainCRTStartup /SUBSYSTEM:WINDOWS"
+        OUTPUT_NAME "uwuclient"
     )
 endif()

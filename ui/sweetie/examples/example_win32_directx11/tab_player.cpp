@@ -14,10 +14,17 @@ void ui::tabs::player(const TabCategory tab)
         bool fly    = m.fly.load();
         bool noclip = m.noclip.load();
         bool ijump  = m.infinite_jump.load();
+        bool ctp    = m.click_teleport.load();
+        int  ctp_key = m.click_teleport_key.load();
 
         if (ImGui::Checkbox("fly (WASD + space/shift)", &fly))    { m.fly.store(fly);             lit::app::config::save(); }
         if (ImGui::Checkbox("noclip",                    &noclip)) { m.noclip.store(noclip);       lit::app::config::save(); }
         if (ImGui::Checkbox("infinite jump",             &ijump))  { m.infinite_jump.store(ijump); lit::app::config::save(); }
+        if (ImGui::Checkbox("click teleport",            &ctp))    { m.click_teleport.store(ctp);  lit::app::config::save(); }
+        if (ImGui::Keybind("teleport key", &ctp_key, true)) {
+            m.click_teleport_key.store(ctp_key);
+            lit::app::config::save();
+        }
     }
     ImGui::EndChild();
 

@@ -173,44 +173,76 @@ void tick_infjump() {
 bool  g_jp_active_prev = false;
 float g_jp_original    = 50.f;
 
+bool  g_ws_active_prev = false;
+float g_ws_original    = 16.f;
+
 constexpr float kMaxSafeSpeed = 150.f;
 
-void tick_walk_via_velocity() {
+void tick_walk_speed() {
     const float target = settings().movement.walk_speed.load();
-    if (std::abs(target - 16.f) < 0.5f) return;
-    const float clamped = std::min(target, kMaxSafeSpeed);
+    const bool  active  = std::abs(target - 16.f) > 0.5f;
+
+    const uintptr_t character = local_character();
+    const uintptr_t humanoid  = local_humanoid(character);
+    if (!humanoid) return;
+
+    const uint32_t o_ws  = roblox::offsets::get("Humanoid", "Walkspeed");
+    const uint32_t o_wsc = roblox::offsets::get("Humanoid", "WalkspeedCheck");
+    if (!o_ws) return;
+
+    if (active) {
+        const float clamped = std::min(target, kMaxSafeSpeed);
+        if (!g_ws_active_prev) {
+            g_ws_original = memory::read<float>(roblox::ctx().proc, humanoid + o_ws);
+            if (g_ws_original < 1.f || g_ws_original > 500.f) g_ws_original = 16.f;
+        }
+        memory::write<float>(roblox::ctx().proc, humanoid + o_ws, clamped);
+        if (o_wsc) memory::write<float>(roblox::ctx().proc, humanoid + o_wsc, clamped);
+    } else if (g_ws_active_prev) {
+        memory::write<float>(roblox::ctx().proc, humanoid + o_ws, g_ws_original);
+        if (o_wsc) memory::write<float>(roblox::ctx().proc, humanoid + o_wsc, g_ws_original);
+    }
+    g_ws_active_prev = active;
+}
+
+bool g_ctp_key_prev = false;
+
+void tick_click_teleport() {
+    const int vk = settings().movement.click_teleport_key.load();
+    const bool enabled = settings().movement.click_teleport.load();
+    const bool down = enabled && vk && key_down(vk);
+    const bool pressed_edge = down && !g_ctp_key_prev;
+    g_ctp_key_prev = down;
+    if (!pressed_edge) return;
+
+    const auto& c = roblox::ctx();
+    const uint32_t o_mouse = roblox::offsets::get("Player", "Mouse");
+    const uint32_t o_hit   = roblox::offsets::get("PlayerMouse", "Hit");
+    if (!c.local_player || !o_mouse || !o_hit) return;
+
+    const uintptr_t player_mouse = memory::read<uintptr_t>(c.proc, c.local_player + o_mouse);
+    if (!player_mouse) return;
+
+    float hit[3]{};
+    if (!memory::read_raw(c.proc, player_mouse + o_hit, hit, sizeof(hit))) return;
 
     const uintptr_t character = local_character();
     const uintptr_t root      = local_root(character);
-    if (!root) return;
+    const uint32_t  o_prim    = roblox::offsets::get("BasePart", "Primitive");
+    const uint32_t  o_pos     = roblox::offsets::get("Primitive", "Position");
+    if (!root || !o_prim || !o_pos) return;
 
-    float right[3], up[3], back[3];
-    if (!camera_axes(right, up, back)) return;
-    float fwd[3]  = { -back[0], 0.f, -back[2] };  normalize2(fwd);
-    float side[3] = {  right[0], 0.f, right[2] }; normalize2(side);
-
-    float dx = 0.f, dz = 0.f;
-    if (key_down('W')) { dx += fwd[0];  dz += fwd[2]; }
-    if (key_down('S')) { dx -= fwd[0];  dz -= fwd[2]; }
-    if (key_down('D')) { dx += side[0]; dz += side[2]; }
-    if (key_down('A')) { dx -= side[0]; dz -= side[2]; }
-
-    const float mag = std::sqrt(dx*dx + dz*dz);
-    if (mag < 1e-3f) return;
-
-    const uint32_t o_prim = roblox::offsets::get("BasePart", "Primitive");
-    const uint32_t o_vel  = roblox::offsets::get("Primitive", "AssemblyLinearVelocity");
-    if (!o_prim || !o_vel) return;
-
-    const uintptr_t prim = memory::read<uintptr_t>(roblox::ctx().proc, root + o_prim);
+    const uintptr_t prim = memory::read<uintptr_t>(c.proc, root + o_prim);
     if (!prim) return;
 
-    float vel[3]{};
-    if (!memory::read_raw(roblox::ctx().proc, prim + o_vel, vel, sizeof(vel))) return;
-    vel[0] = (dx / mag) * clamped;
-    vel[2] = (dz / mag) * clamped;
+    const float dest[3] = { hit[0], hit[1] + 3.f, hit[2] };
+    memory::write_raw(c.proc, prim + o_pos, dest, sizeof(dest));
 
-    memory::write_raw(roblox::ctx().proc, prim + o_vel, vel, sizeof(vel));
+    const uint32_t o_vel = roblox::offsets::get("Primitive", "AssemblyLinearVelocity");
+    if (o_vel) {
+        const float zero[3]{};
+        memory::write_raw(c.proc, prim + o_vel, zero, sizeof(zero));
+    }
 }
 
 void tick_jump_power() {
@@ -253,8 +285,9 @@ void tick() {
     tick_fly(dt);
     tick_noclip();
     tick_infjump();
-    tick_walk_via_velocity();
+    tick_walk_speed();
     tick_jump_power();
+    tick_click_teleport();
 }
 
 }

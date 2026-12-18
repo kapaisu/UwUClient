@@ -66,6 +66,62 @@ void ui::tabs::world(const TabCategory tab)
     }
     ImGui::EndChild();
 
+    if (ui::begin_child_left("lighting extras", 220))
+    {
+        bool exposure = w.exposure_enabled.load();
+        if (ImGui::Checkbox("custom exposure", &exposure)) { w.exposure_enabled.store(exposure); lit::app::config::save(); }
+        float exp_v = w.exposure_compensation.load();
+        ImGui::BeginDisabled(!exposure);
+        if (ImGui::SliderFloat("exposure", &exp_v, -5.f, 5.f, "%.2f")) w.exposure_compensation.store(exp_v);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        ImGui::EndDisabled();
+
+        bool env_scale = w.env_scale_enabled.load();
+        if (ImGui::Checkbox("custom reflections", &env_scale)) { w.env_scale_enabled.store(env_scale); lit::app::config::save(); }
+        float diff = w.env_diffuse_scale.load();
+        float spec = w.env_specular_scale.load();
+        ImGui::BeginDisabled(!env_scale);
+        if (ImGui::SliderFloat("diffuse scale",  &diff, 0.f, 1.f, "%.2f")) w.env_diffuse_scale.store(diff);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        if (ImGui::SliderFloat("specular scale", &spec, 0.f, 1.f, "%.2f")) w.env_specular_scale.store(spec);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        ImGui::EndDisabled();
+
+        bool lat_enabled = w.latitude_enabled.load();
+        if (ImGui::Checkbox("custom sun/moon latitude", &lat_enabled)) { w.latitude_enabled.store(lat_enabled); lit::app::config::save(); }
+        float lat = w.geographic_latitude.load();
+        ImGui::BeginDisabled(!lat_enabled);
+        if (ImGui::SliderFloat("latitude", &lat, -90.f, 90.f, "%.1f")) w.geographic_latitude.store(lat);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        ImGui::EndDisabled();
+    }
+    ImGui::EndChild();
+
+    if (ui::begin_child_left("color grading", 150))
+    {
+        bool shift = w.color_shift_enabled.load();
+        if (ImGui::Checkbox("custom color shift", &shift)) { w.color_shift_enabled.store(shift); lit::app::config::save(); }
+
+        ImGui::BeginDisabled(!shift);
+        ImVec4 top = ImGui::ColorConvertU32ToFloat4(w.color_shift_top.load());
+        float top4[4] = { top.x, top.y, top.z, top.w };
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::ColorEdit3("top",    top4, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_PickerHueWheel)) {
+            w.color_shift_top.store(ImGui::ColorConvertFloat4ToU32(ImVec4(top4[0], top4[1], top4[2], 1.f)));
+        }
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+
+        ImVec4 bot = ImGui::ColorConvertU32ToFloat4(w.color_shift_bottom.load());
+        float bot4[4] = { bot.x, bot.y, bot.z, bot.w };
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::ColorEdit3("bottom", bot4, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_PickerHueWheel)) {
+            w.color_shift_bottom.store(ImGui::ColorConvertFloat4ToU32(ImVec4(bot4[0], bot4[1], bot4[2], 1.f)));
+        }
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        ImGui::EndDisabled();
+    }
+    ImGui::EndChild();
+
     if (ui::begin_child_right("ambient", 190))
     {
         bool amb = w.ambient_enabled.load();
@@ -76,7 +132,7 @@ void ui::tabs::world(const TabCategory tab)
     }
     ImGui::EndChild();
 
-    if (ui::begin_child_right("sky", 190))
+    if (ui::begin_child_right("sky", 230))
     {
         bool sky_enabled = w.sky_enabled.load();
         if (ImGui::Checkbox("custom sky", &sky_enabled)) { w.sky_enabled.store(sky_enabled); lit::app::config::save(); }
@@ -94,9 +150,60 @@ void ui::tabs::world(const TabCategory tab)
         if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
         ImGui::EndDisabled();
 
+        ImGui::Spacing();
+        bool orient = w.sky_orientation_enabled.load();
+        if (ImGui::Checkbox("rotate skybox", &orient)) { w.sky_orientation_enabled.store(orient); lit::app::config::save(); }
+        float ox = w.sky_orientation_x.load();
+        float oy = w.sky_orientation_y.load();
+        float oz = w.sky_orientation_z.load();
+        ImGui::BeginDisabled(!orient);
+        if (ImGui::SliderFloat("pitch", &ox, -180.f, 180.f, "%.0f")) w.sky_orientation_x.store(ox);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        if (ImGui::SliderFloat("yaw",   &oy, -180.f, 180.f, "%.0f")) w.sky_orientation_y.store(oy);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        if (ImGui::SliderFloat("roll",  &oz, -180.f, 180.f, "%.0f")) w.sky_orientation_z.store(oz);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        ImGui::EndDisabled();
+
         ImGui::TextDisabled("swapping the actual skybox images isn't supported -");
         ImGui::TextDisabled("that needs writing new asset content IDs, which is a");
         ImGui::TextDisabled("lot more fragile than these numeric overrides.");
+    }
+    ImGui::EndChild();
+
+    if (ui::begin_child_right("atmosphere", 230))
+    {
+        bool atmo = w.atmosphere_enabled.load();
+        if (ImGui::Checkbox("custom atmosphere", &atmo)) { w.atmosphere_enabled.store(atmo); lit::app::config::save(); }
+        ImGui::TextDisabled("this is what actually caps draw distance in most");
+        ImGui::TextDisabled("modern games - zero density/haze/glare for a clear sky");
+
+        float density = w.atmosphere_density.load();
+        float haze    = w.atmosphere_haze.load();
+        float glare   = w.atmosphere_glare.load();
+        float decay_v = w.atmosphere_decay.load();
+        float offset  = w.atmosphere_offset.load();
+
+        ImGui::BeginDisabled(!atmo);
+        if (ImGui::SliderFloat("density", &density, 0.f, 1.f,  "%.3f")) w.atmosphere_density.store(density);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        if (ImGui::SliderFloat("haze",    &haze,    0.f, 10.f, "%.2f")) w.atmosphere_haze.store(haze);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        if (ImGui::SliderFloat("glare",   &glare,   0.f, 1.f,  "%.2f")) w.atmosphere_glare.store(glare);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        if (ImGui::SliderFloat("decay",   &decay_v, 0.f, 1.f,  "%.2f")) w.atmosphere_decay.store(decay_v);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        if (ImGui::SliderFloat("offset",  &offset,  0.f, 25.f, "%.1f")) w.atmosphere_offset.store(offset);
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+
+        ImVec4 cur = ImGui::ColorConvertU32ToFloat4(w.atmosphere_color.load());
+        float col4[4] = { cur.x, cur.y, cur.z, cur.w };
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::ColorEdit3("atmosphere color", col4, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_PickerHueWheel)) {
+            w.atmosphere_color.store(ImGui::ColorConvertFloat4ToU32(ImVec4(col4[0], col4[1], col4[2], 1.f)));
+        }
+        if (ImGui::IsItemDeactivatedAfterEdit()) lit::app::config::save();
+        ImGui::EndDisabled();
     }
     ImGui::EndChild();
 }

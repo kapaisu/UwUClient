@@ -106,6 +106,8 @@ json build_json() {
         {"walk_speed",    m.walk_speed   .load()},
         {"jump_power",    m.jump_power   .load()},
         {"fly_speed",     m.fly_speed    .load()},
+        {"click_teleport",     m.click_teleport    .load()},
+        {"click_teleport_key", m.click_teleport_key.load()},
     };
     auto& w = features::settings().world;
     j["world"] = {
@@ -126,6 +128,27 @@ json build_json() {
         {"star_count",              w.star_count             .load()},
         {"sun_angular_size",        w.sun_angular_size       .load()},
         {"moon_angular_size",       w.moon_angular_size      .load()},
+        {"sky_orientation_enabled", w.sky_orientation_enabled.load()},
+        {"sky_orientation_x",       w.sky_orientation_x      .load()},
+        {"sky_orientation_y",       w.sky_orientation_y      .load()},
+        {"sky_orientation_z",       w.sky_orientation_z      .load()},
+        {"exposure_enabled",        w.exposure_enabled       .load()},
+        {"exposure_compensation",   w.exposure_compensation  .load()},
+        {"env_scale_enabled",       w.env_scale_enabled      .load()},
+        {"env_diffuse_scale",       w.env_diffuse_scale      .load()},
+        {"env_specular_scale",      w.env_specular_scale     .load()},
+        {"color_shift_enabled",     w.color_shift_enabled    .load()},
+        {"color_shift_top",         w.color_shift_top        .load()},
+        {"color_shift_bottom",      w.color_shift_bottom     .load()},
+        {"latitude_enabled",        w.latitude_enabled       .load()},
+        {"geographic_latitude",     w.geographic_latitude    .load()},
+        {"atmosphere_enabled",      w.atmosphere_enabled     .load()},
+        {"atmosphere_density",      w.atmosphere_density     .load()},
+        {"atmosphere_offset",       w.atmosphere_offset      .load()},
+        {"atmosphere_decay",        w.atmosphere_decay       .load()},
+        {"atmosphere_glare",        w.atmosphere_glare       .load()},
+        {"atmosphere_haze",         w.atmosphere_haze        .load()},
+        {"atmosphere_color",        w.atmosphere_color       .load()},
     };
     auto& a = features::settings().aimbot;
     j["aimbot"] = {
@@ -209,6 +232,8 @@ void apply_json(const json& j) {
         if (m.contains("walk_speed"))   s.walk_speed   .store(m["walk_speed"].get<float>());
         if (m.contains("jump_power"))   s.jump_power   .store(m["jump_power"].get<float>());
         if (m.contains("fly_speed"))    s.fly_speed    .store(m["fly_speed"].get<float>());
+        if (m.contains("click_teleport"))     s.click_teleport    .store(m["click_teleport"].get<bool>());
+        if (m.contains("click_teleport_key")) s.click_teleport_key.store(m["click_teleport_key"].get<int>());
     }
     if (j.contains("world")) {
         const auto& w = j["world"];
@@ -230,6 +255,27 @@ void apply_json(const json& j) {
         if (w.contains("star_count"))               s.star_count             .store(w["star_count"].get<float>());
         if (w.contains("sun_angular_size"))         s.sun_angular_size       .store(w["sun_angular_size"].get<float>());
         if (w.contains("moon_angular_size"))        s.moon_angular_size      .store(w["moon_angular_size"].get<float>());
+        if (w.contains("sky_orientation_enabled"))  s.sky_orientation_enabled.store(w["sky_orientation_enabled"].get<bool>());
+        if (w.contains("sky_orientation_x"))        s.sky_orientation_x      .store(w["sky_orientation_x"].get<float>());
+        if (w.contains("sky_orientation_y"))        s.sky_orientation_y      .store(w["sky_orientation_y"].get<float>());
+        if (w.contains("sky_orientation_z"))        s.sky_orientation_z      .store(w["sky_orientation_z"].get<float>());
+        if (w.contains("exposure_enabled"))         s.exposure_enabled       .store(w["exposure_enabled"].get<bool>());
+        if (w.contains("exposure_compensation"))    s.exposure_compensation  .store(w["exposure_compensation"].get<float>());
+        if (w.contains("env_scale_enabled"))        s.env_scale_enabled      .store(w["env_scale_enabled"].get<bool>());
+        if (w.contains("env_diffuse_scale"))        s.env_diffuse_scale      .store(w["env_diffuse_scale"].get<float>());
+        if (w.contains("env_specular_scale"))       s.env_specular_scale     .store(w["env_specular_scale"].get<float>());
+        if (w.contains("color_shift_enabled"))      s.color_shift_enabled    .store(w["color_shift_enabled"].get<bool>());
+        if (w.contains("color_shift_top"))          s.color_shift_top        .store(w["color_shift_top"].get<uint32_t>());
+        if (w.contains("color_shift_bottom"))       s.color_shift_bottom     .store(w["color_shift_bottom"].get<uint32_t>());
+        if (w.contains("latitude_enabled"))         s.latitude_enabled       .store(w["latitude_enabled"].get<bool>());
+        if (w.contains("geographic_latitude"))      s.geographic_latitude    .store(w["geographic_latitude"].get<float>());
+        if (w.contains("atmosphere_enabled"))       s.atmosphere_enabled     .store(w["atmosphere_enabled"].get<bool>());
+        if (w.contains("atmosphere_density"))       s.atmosphere_density     .store(w["atmosphere_density"].get<float>());
+        if (w.contains("atmosphere_offset"))        s.atmosphere_offset      .store(w["atmosphere_offset"].get<float>());
+        if (w.contains("atmosphere_decay"))         s.atmosphere_decay       .store(w["atmosphere_decay"].get<float>());
+        if (w.contains("atmosphere_glare"))         s.atmosphere_glare       .store(w["atmosphere_glare"].get<float>());
+        if (w.contains("atmosphere_haze"))          s.atmosphere_haze        .store(w["atmosphere_haze"].get<float>());
+        if (w.contains("atmosphere_color"))         s.atmosphere_color       .store(w["atmosphere_color"].get<uint32_t>());
     }
     if (j.contains("aimbot")) {
         const auto& a = j["aimbot"];

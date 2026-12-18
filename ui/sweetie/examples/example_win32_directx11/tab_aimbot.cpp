@@ -2,6 +2,7 @@
 #include "gui_colors.h"
 #include "../../../../src/features/settings.h"
 #include "../../../../src/app/config.h"
+#include "../../../../src/features/aimbot.h"
 
 void ui::tabs::aimbot(const TabCategory tab)
 {
@@ -45,6 +46,18 @@ void ui::tabs::aimbot(const TabCategory tab)
             s.aim_key.store(key);
             lit::app::config::save();
         }
+
+        ImGui::Separator();
+        ImGui::TextUnformatted("diag");
+        const auto& d = lit::features::aimbot::diag();
+        const char* stage_names[] = { "disabled", "key waiting", "no targets", "locked" };
+        const int stage_idx = static_cast<int>(d.stage);
+        ImGui::Text("stage: %s", (stage_idx >= 0 && stage_idx < IM_ARRAYSIZE(stage_names)) ? stage_names[stage_idx] : "?");
+        ImGui::Text("candidates: %u  in fov: %u", d.candidates, d.in_fov);
+        ImGui::Text("locked: 0x%zX", (size_t)d.locked);
+        ImGui::Text("writes ok: %u  fail: %u", d.writes_ok, d.writes_fail);
+        ImGui::Text("cursor: %.0f, %.0f", d.cursor_x, d.cursor_y);
+        ImGui::Text("target: %.0f, %.0f", d.target_sx, d.target_sy);
     }
     ImGui::EndChild();
 

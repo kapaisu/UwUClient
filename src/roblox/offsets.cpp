@@ -54,6 +54,30 @@ namespace {
         return base;
     }
 
+    void patch_known_gaps(std::unordered_map<std::string, std::unordered_map<std::string, uint32_t>>& tbl) {
+        auto it = tbl.find("Camera");
+        if (it == tbl.end()) return;
+        auto& cam = it->second;
+
+        auto field = [&](const char* name) -> uint32_t {
+            auto f = cam.find(name);
+            return f == cam.end() ? 0u : f->second;
+        };
+
+        const bool layout_matches =
+            field("CameraSubject")   == 176 &&
+            field("FieldOfView")     == 296 &&
+            field("ImagePlaneDepth") == 724 &&
+            field("CameraType")      == 288 &&
+            field("Viewport")        == 644 &&
+            field("ViewportSize")    == 708;
+
+        if (!layout_matches) return;
+
+        if (field("Position") == 0) cam["Position"] = 228;
+        if (field("Rotation") == 0) cam["Rotation"] = 192;
+    }
+
     bool parse_json(const std::string& body, std::string& version_out, uint32_t& count_out) {
         try {
             auto j = json::parse(body);
@@ -73,6 +97,8 @@ namespace {
             std::string ver;
             if (j.contains("Roblox Version") && j["Roblox Version"].is_string())
                 ver = j["Roblox Version"].get<std::string>();
+
+            patch_known_gaps(next);
 
             std::lock_guard lk(g_mtx);
             g_map = std::move(next);

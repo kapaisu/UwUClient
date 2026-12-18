@@ -16,6 +16,7 @@ struct Context {
     uintptr_t mouse_service = 0;
     uintptr_t lighting      = 0;
     uintptr_t sky           = 0;
+    uintptr_t atmosphere    = 0;
     std::atomic<bool> ready{false};
 };
 

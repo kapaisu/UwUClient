@@ -89,6 +89,7 @@ namespace ui
     void reset_positions(ImVec2 base_left, ImVec2 base_right, float space_x, float space_y);
     bool begin_child_left(const char* id, int height);
     bool begin_child_right(const char* id, int height);
+    bool begin_child_full(const char* id, int height);
 
     void render_tabs_content();
 

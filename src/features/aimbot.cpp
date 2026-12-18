@@ -6,6 +6,7 @@
 #include "../roblox/roblox.h"
 #include "../roblox/offsets.h"
 #include "../core/memory.h"
+#include "../core/log.h"
 
 #include <imgui.h>
 #include <windows.h>
@@ -13,6 +14,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <sstream>
 
 namespace lit::features::aimbot {
 
@@ -23,6 +25,111 @@ std::atomic<uintptr_t> g_silent_locked{0};
 
 Diag g_diag;
 SilentDiag g_silent_diag;
+
+constexpr auto kLogInterval = std::chrono::milliseconds(250);
+std::chrono::steady_clock::time_point g_last_diag_log{};
+std::chrono::steady_clock::time_point g_last_silent_log{};
+bool g_logged_offsets = false;
+
+const char* stage_name(Stage s) {
+    switch (s) {
+        case Stage::Disabled:   return "disabled";
+        case Stage::KeyWaiting: return "key_waiting";
+        case Stage::NoTargets:  return "no_targets";
+        case Stage::Locked:     return "locked";
+    }
+    return "?";
+}
+
+const char* silent_stage_name(SilentStage s) {
+    switch (s) {
+        case SilentStage::Disabled:    return "disabled";
+        case SilentStage::KeyWaiting:  return "key_waiting";
+        case SilentStage::NoCamera:    return "no_camera";
+        case SilentStage::NoTargets:   return "no_targets";
+        case SilentStage::WriteFailed: return "write_failed";
+        case SilentStage::Locked:      return "locked";
+    }
+    return "?";
+}
+
+void log_offsets_once();
+
+struct AimLogGuard {
+    std::chrono::steady_clock::time_point& last;
+    explicit AimLogGuard(std::chrono::steady_clock::time_point& l) : last(l) {}
+    ~AimLogGuard() {
+        const auto now = std::chrono::steady_clock::now();
+        if (now - last < kLogInterval) return;
+        last = now;
+        log_offsets_once();
+        const auto& s = settings().aimbot;
+        const int key = s.aim_key.load();
+        std::ostringstream ss;
+        ss << "[aim] stage=" << stage_name(g_diag.stage)
+           << " mode=" << s.aim_mode.load()
+           << " key_down=" << ((key == 0 || (GetAsyncKeyState(key) & 0x8000)) ? 1 : 0)
+           << " candidates=" << g_diag.candidates
+           << " in_fov=" << g_diag.in_fov
+           << " locked=0x" << std::hex << g_diag.locked << std::dec
+           << " writes_ok=" << g_diag.writes_ok
+           << " writes_fail=" << g_diag.writes_fail
+           << " cursor=(" << g_diag.cursor_x << "," << g_diag.cursor_y << ")"
+           << " target=(" << g_diag.target_sx << "," << g_diag.target_sy << ")"
+           << " scene[raw=" << scene_diag().raw_children.load()
+           << " skip_local=" << scene_diag().skipped_local.load()
+           << " no_model=" << scene_diag().no_model.load()
+           << " no_root=" << scene_diag().no_root.load()
+           << " added=" << scene_diag().added.load() << "]"
+           << " camera_inst=0x" << std::hex << roblox::ctx().camera << std::dec;
+        core::log::line(ss.str());
+    }
+};
+
+struct SilentLogGuard {
+    std::chrono::steady_clock::time_point& last;
+    explicit SilentLogGuard(std::chrono::steady_clock::time_point& l) : last(l) {}
+    ~SilentLogGuard() {
+        const auto now = std::chrono::steady_clock::now();
+        if (now - last < kLogInterval) return;
+        last = now;
+        log_offsets_once();
+        const auto& s = settings().silent_aim;
+        const int key = s.key.load();
+        std::ostringstream ss;
+        ss << "[silent] stage=" << silent_stage_name(g_silent_diag.stage)
+           << " always_on=" << s.always_on.load()
+           << " key_down=" << ((s.always_on.load() || key == 0 || (GetAsyncKeyState(key) & 0x8000)) ? 1 : 0)
+           << " candidates=" << g_silent_diag.candidates
+           << " locked=0x" << std::hex << g_silent_diag.locked << std::dec
+           << " writes_ok=" << g_silent_diag.writes_ok
+           << " writes_fail=" << g_silent_diag.writes_fail
+           << " camera_inst=0x" << std::hex << roblox::ctx().camera << std::dec;
+        core::log::line(ss.str());
+    }
+};
+
+void log_offsets_once() {
+    if (g_logged_offsets) return;
+    g_logged_offsets = true;
+    const auto& st = roblox::offsets::status();
+    const char* src = st.source == roblox::offsets::Source::Cache     ? "cache"
+                     : st.source == roblox::offsets::Source::Network  ? "network"
+                     : st.source == roblox::offsets::Source::LocalDump ? "local_dump"
+                     : "none";
+    std::ostringstream ss;
+    ss << "[offsets] source=" << src << " version=" << st.version
+       << " count=" << st.count << " error=" << (st.error.empty() ? "-" : st.error)
+       << " Camera.Position=" << roblox::offsets::get("Camera", "Position")
+       << " Camera.Rotation=" << roblox::offsets::get("Camera", "Rotation")
+       << " Camera.Viewport=" << roblox::offsets::get("Camera", "Viewport")
+       << " Camera.ViewportSize=" << roblox::offsets::get("Camera", "ViewportSize")
+       << " VisualEngine.Pointer=" << roblox::offsets::get("VisualEngine", "Pointer")
+       << " VisualEngine.ViewMatrix=" << roblox::offsets::get("VisualEngine", "ViewMatrix")
+       << " VisualEngine.Dimensions=" << roblox::offsets::get("VisualEngine", "Dimensions");
+    core::log::line(ss.str());
+}
+
 }
 
 const Diag& diag() { return g_diag; }
@@ -204,6 +311,7 @@ void move_cursor(float dx, float dy, float sensitivity, float smoothing) {
 }
 
 void tick() {
+    AimLogGuard _log(g_last_diag_log);
     const auto& s = settings().aimbot;
     if (!s.enabled.load()) { g_locked.store(0); g_diag.stage = Stage::Disabled; return; }
 
@@ -341,6 +449,7 @@ void draw(ImDrawList* dl) {
 }
 
 void tick_silent() {
+    SilentLogGuard _log(g_last_silent_log);
     const auto& s = settings().silent_aim;
     if (!s.enabled.load()) {
         g_silent_locked.store(0);
