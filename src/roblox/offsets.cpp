@@ -14,13 +14,13 @@ namespace {
     Status     g_status;
     std::unordered_map<std::string, std::unordered_map<std::string, uint32_t>> g_map;
 
-    constexpr const char* kOffsetsVersion = "version-43c2aca1168645f1";
+    constexpr const char* kOffsetsVersion = "version-c1f9d027352b4852";
 
     constexpr const char* kOffsetsJson = R"json({
     "Offsets": {
-        "TaskScheduler": { "Pointer": 154786024, "JobStart": 200, "JobEnd": 208, "JobName": 24, "MaxFPS": 176 },
-        "VisualEngine": { "Pointer": 149452664, "Dimensions": 2832, "ViewMatrix": 432, "RenderView": 3152, "FakeDataModel": 2800 },
-        "FakeDataModel": { "Pointer": 155102256, "RealDataModel": 504 },
+        "TaskScheduler": { "Pointer": 154786280, "JobStart": 200, "JobEnd": 208, "JobName": 24, "MaxFPS": 176 },
+        "VisualEngine": { "Pointer": 149452920, "Dimensions": 2832, "ViewMatrix": 432, "RenderView": 3152, "FakeDataModel": 2800 },
+        "FakeDataModel": { "Pointer": 155243344, "RealDataModel": 504 },
         "RenderView": { "LightingValid": 0, "SkyValid": 0, "VisualEngine": 0, "DeviceD3D11": 0 },
         "ScriptContext": { "RequireBypass": 0 },
         "ModuleScript": { "IsCoreScript": 0, "GUID": 184, "Hash": 0, "ByteCode": 0 },
@@ -29,8 +29,8 @@ namespace {
         "Instance": { "This": 8, "NameContainer": 104, "Name": 0, "ChildrenStart": 112, "ChildrenEnd": 8, "Parent": 96, "ClassDescriptor": 24, "ClassName": 8, "ClassBase": 440 },
         "Misc": { "StringLength": 16, "Adornee": 216, "Value": 160, "AnimationId": 168 },
         "HandleAdornment": { "CFrame": 256 },
-        "DataModel": { "PlaceId": 424, "GameId": 416, "CreatorId": 408, "GameLoaded": 1512, "JobId": 264, "Workspace": 360, "ScriptContext": 1104, "PlaceVersion": 452, "ServerIP": 1488, "ToRenderView1": 480, "ToRenderView2": 8, "ToRenderView3": 40, "PrimitiveCount": 1120 },
-        "RunService": { "HeartbeatTask": 34760, "HeartbeatFPS": 192 },
+        "DataModel": { "PlaceId": 424, "GameId": 416, "CreatorId": 408, "GameLoaded": 1512, "JobId": 264, "Workspace": 360, "ScriptContext": 1104, "PlaceVersion": 61, "ServerIP": 1488, "ToRenderView1": 480, "ToRenderView2": 8, "ToRenderView3": 40, "PrimitiveCount": 1120 },
+        "RunService": { "HeartbeatTask": 953304, "HeartbeatFPS": 180 },
         "RenderJob": { "RenderView": 480, "FakeDataModel": 56, "RealDataModel": 496 },
         "Workspace": { "World": 1072, "ReadOnlyGravity": 2600, "DistributedGameTime": 1264, "CurrentCamera": 1232 },
         "World": { "Gravity": 664, "worldStepsPerSec": 2296, "FallenPartsDestroyHeight": 652, "AirProperties": 0, "Primitives": 0 },
@@ -44,16 +44,16 @@ namespace {
         "Beam": { "Brightness": 360, "LightEmission": 372, "LightInfluence": 376, "Texture": 296, "TextureLength": 388, "TextureSpeed": 396, "ZOffset": 408, "Attachment0": 328, "Attachment1": 344, "CurveSize0": 364, "CurveSize1": 368, "Width0": 400, "Width1": 404 },
         "Player": { "LocalPlayer": 280, "UserId": 184, "DisplayName": 288, "HealthDisplayDistance": 976, "NameDisplayDistance": 992, "ModelInstance": 720, "Team": 784, "TeamColor": 1004, "LocaleId": 0, "AccountAge": 916, "MinZoomDistance": 932, "MaxZoomDistance": 928, "CameraMode": 936, "Mouse": 5008 },
         "Team": { "BrickColor": 160 },
-        "Humanoid": { "Health": 388, "MaxHealth": 416, "Walkspeed": 456, "WalkspeedCheck": 924, "JumpPower": 412, "JumpHeight": 408, "HipHeight": 0, "MaxSlopeAngle": 420, "SeatPart": 240, "HumanoidRootPart": 1120, "CameraOffset": 272, "HealthDisplayDistance": 380, "NameDisplayDistance": 424, "DisplayDistanceType": 372, "HealthDisplayType": 384, "NameOcclusion": 428, "DisplayName": 160, "MoveDirection": 308, "RigType": 440, "Jump": 468, "Sit": 173, "PlatformStand": 469, "UseJumpPower": 473, "AutomaticScalingEnabled": 462, "BreakJointsOnDeath": 464, "EvaluateStateMachine": 465, "RequiresNeck": 173, "AutoJumpEnabled": 205, "AutoRotate": 461, "IsWalking": 2622, "MoveToPoint": 344, "MoveToPart": 256, "WalkTimer": 0, "HumanoidState": 2216, "HumanoidStateID": 32, "FloorMaterial": 376, "TargetPoint": 320 },
+        "Humanoid": { "Health": 388, "MaxHealth": 416, "Walkspeed": 456, "WalkspeedCheck": 924, "JumpPower": 412, "JumpHeight": 408, "HipHeight": 0, "MaxSlopeAngle": 420, "SeatPart": 240, "HumanoidRootPart": 1120, "CameraOffset": 272, "HealthDisplayDistance": 380, "NameDisplayDistance": 424, "DisplayDistanceType": 372, "HealthDisplayType": 384, "NameOcclusion": 428, "DisplayName": 160, "MoveDirection": 308, "RigType": 440, "Jump": 468, "Sit": 470, "PlatformStand": 469, "UseJumpPower": 473, "AutomaticScalingEnabled": 462, "BreakJointsOnDeath": 464, "EvaluateStateMachine": 465, "RequiresNeck": 470, "AutoJumpEnabled": 460, "AutoRotate": 461, "IsWalking": 2622, "MoveToPoint": 344, "MoveToPart": 256, "WalkTimer": 0, "HumanoidState": 2216, "HumanoidStateID": 32, "FloorMaterial": 376, "TargetPoint": 320 },
         "Seat": { "Occupant": 512 },
         "VehicleSeat": { "MaxSpeed": 520, "SteerFloat": 524, "ThrottleFloat": 528, "Torque": 532, "TurnSpeed": 536 },
-        "StatsItem": { "Value": 152 },
+        "StatsItem": { "Value": 4216 },
         "Tool": { "Tooltip": 1120, "TextureId": 856, "Grip": 1188, "Enabled": 1201, "CanBeDropped": 1200, "ManualActivationOnly": 1202, "RequiresHandle": 1203 },
         "Clothing": { "Template": 232, "Color3": 264 },
         "CharacterMesh": { "BaseTextureId": 176, "OverlayTextureId": 272, "MeshId": 224, "BodyPart": 304 },
         "Camera": { "Position": 228, "Rotation": 192, "CameraSubject": 176, "FieldOfView": 296, "ImagePlaneDepth": 724, "CameraType": 288, "Viewport": 644, "ViewportSize": 708 },
-        "BasePart": { "Primitive": 376, "Transparency": 280, "Color3": 18, "Shape": 448, "Massless": 290, "CastShadow": 288, "Locked": 289, "Reflectance": 244 },
-        "Primitive": { "Position": 212, "Validate": 6, "Owner": 544, "Size": 452, "Rotation": 176, "Flags": 130897, "Material": 598, "AssemblyLinearVelocity": 224, "AssemblyAngularVelocity": 236 },
+        "BasePart": { "Primitive": 376, "Transparency": 280, "Color3": 284, "Shape": 448, "Massless": 290, "CastShadow": 288, "Locked": 289, "Reflectance": 244 },
+        "Primitive": { "Position": 212, "Validate": 6, "Owner": 544, "Size": 452, "Rotation": 176, "Flags": 694577, "Material": 598, "AssemblyLinearVelocity": 224, "AssemblyAngularVelocity": 236, "CollisionGroupId": 924 },
         "PrimitiveFlags": { "Anchored": 2, "CanCollide": 8, "CanTouch": 16, "CanQuery": 32 },
         "MeshPart": { "MeshId": 784, "Texture": 832, "MeshSize": 520 },
         "Model": { "PrimaryPart": 600, "Scale": 324 },
