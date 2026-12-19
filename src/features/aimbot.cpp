@@ -5,7 +5,6 @@
 #include "settings.h"
 #include "../roblox/roblox.h"
 #include "../roblox/offsets.h"
-#include "../roblox/viewmodel_config.h"
 #include "../core/memory.h"
 #include "../core/log.h"
 
@@ -15,7 +14,10 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstring>
+#include <mutex>
 #include <sstream>
+#include <thread>
 
 namespace lit::features::aimbot {
 
@@ -23,6 +25,37 @@ namespace {
 
 std::atomic<uintptr_t> g_locked{0};
 std::atomic<uintptr_t> g_silent_locked{0};
+
+// mode 0 (direct Camera.Rotation write) was only ever written once per
+// feature-tick (a free-running 4ms thread, not phase-locked to anything),
+// while any game with its own scripted camera controller recomputes
+// Camera.CFrame every single rendered frame - our write would get stomped
+// back before the next tick, which is the "flicks toward them then back"
+// symptom. Re-asserting the same already-computed rotation from inside the
+// overlay's own draw callback (called once per actual rendered frame, same
+// place esp::draw already runs) keeps it winning that race continuously
+// instead of once every few frames.
+std::mutex g_mode0_mtx;
+bool g_mode0_valid = false;
+uintptr_t g_mode0_camera = 0;
+float g_mode0_look[9]{};
+
+void ensure_mode0_spam_thread();
+
+void publish_mode0_look(uintptr_t camera, const float look[9]) {
+    {
+        std::lock_guard lk(g_mode0_mtx);
+        g_mode0_camera = camera;
+        memcpy(g_mode0_look, look, sizeof(g_mode0_look));
+        g_mode0_valid = true;
+    }
+    ensure_mode0_spam_thread();
+}
+
+void clear_mode0_look() {
+    std::lock_guard lk(g_mode0_mtx);
+    g_mode0_valid = false;
+}
 
 Diag g_diag;
 SilentDiag g_silent_diag;
@@ -68,7 +101,6 @@ struct AimLogGuard {
         const int key = s.aim_key.load();
         std::ostringstream ss;
         ss << "[aim] stage=" << stage_name(g_diag.stage)
-           << " mode=" << s.aim_mode.load()
            << " key_down=" << ((key == 0 || (GetAsyncKeyState(key) & 0x8000)) ? 1 : 0)
            << " candidates=" << g_diag.candidates
            << " in_fov=" << g_diag.in_fov
@@ -226,39 +258,47 @@ bool write_camera_rotation(uintptr_t camera_inst, float t_pos[3], float blend) {
         target[2]=nb[0]; target[5]=nb[1]; target[8]=nb[2];
     }
 
+    publish_mode0_look(camera_inst, target);
     return memory::write_raw(roblox::ctx().proc, camera_inst + o_rot, target, 36);
 }
 
-float pitch_of(float fx, float fy, float fz) { return std::asin(std::clamp(fy, -1.f, 1.f)); }
-float yaw_of(float fx, float fz) { return std::atan2(fx, -fz); }
-
-bool write_viewmodel_angle(float pitch, float yaw, float blend) {
-    const auto& c = roblox::ctx();
-    using namespace roblox::viewmodel_config;
-
-    if (c.viewmodel_pitch && c.viewmodel_yaw) {
-        const uint32_t o_val = roblox::offsets::get("NumberValue", "Value");
-        if (!o_val) return false;
-        float cur_p = 0.f, cur_y = 0.f;
-        memory::read_raw(c.proc, c.viewmodel_pitch + o_val, &cur_p, sizeof(cur_p));
-        memory::read_raw(c.proc, c.viewmodel_yaw   + o_val, &cur_y, sizeof(cur_y));
-        const float np = cur_p + (pitch - cur_p) * blend;
-        const float ny = cur_y + (yaw   - cur_y) * blend;
-        const bool ok1 = memory::write_raw(c.proc, c.viewmodel_pitch + o_val, &np, sizeof(np));
-        const bool ok2 = memory::write_raw(c.proc, c.viewmodel_yaw   + o_val, &ny, sizeof(ny));
-        return ok1 && ok2;
+bool sync_mode0_once() {
+    uintptr_t camera; float look[9];
+    {
+        std::lock_guard lk(g_mode0_mtx);
+        if (!g_mode0_valid) return false;
+        camera = g_mode0_camera;
+        memcpy(look, g_mode0_look, sizeof(look));
     }
+    const uint32_t o_rot = roblox::offsets::get("Camera", "Rotation");
+    if (!o_rot || !camera) return false;
+    memory::write_raw(roblox::ctx().proc, camera + o_rot, look, 36);
+    return true;
+}
 
-    if (c.viewmodel && kViewmodelClass[0]) {
-        const uint32_t o_val = roblox::offsets::get(kViewmodelClass, "Value");
-        if (!o_val) return false;
-        float cur[3]{};
-        memory::read_raw(c.proc, c.viewmodel + o_val, cur, sizeof(cur));
-        float v[3] = { cur[0] + (pitch - cur[0]) * blend, cur[1] + (yaw - cur[1]) * blend, cur[2] };
-        return memory::write_raw(c.proc, c.viewmodel + o_val, v, sizeof(v));
+// Re-stomping once per OUR OWN overlay's rendered frame wasn't enough - our
+// overlay is a separate window with its own independent Present/vsync timing,
+// not phase-locked to Roblox's internal frame boundary at all. Some frames
+// our single write landed before the game's own camera recompute, some
+// frames after, which is exactly the on/off flicker: a coin-flip race
+// instead of a guaranteed win. A dedicated thread hammering the write as
+// fast as the process can manage - instead of once per our frame - shrinks
+// the window where the game's own value is ever visible down to near zero,
+// since there are now many of our writes landing inside every one of the
+// game's own frame intervals instead of exactly one, win-or-lose.
+void mode0_spam_thread() {
+    for (;;) {
+        if (!sync_mode0_once()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
     }
+}
 
-    return false;
+void ensure_mode0_spam_thread() {
+    static std::once_flag started;
+    std::call_once(started, [] {
+        std::thread(mode0_spam_thread).detach();
+    });
 }
 
 struct ViewportShort { int16_t x, y; };
@@ -331,11 +371,12 @@ void move_cursor(float dx, float dy, float sensitivity, float smoothing) {
 void tick() {
     AimLogGuard _log(g_last_diag_log);
     const auto& s = settings().aimbot;
-    if (!s.enabled.load()) { g_locked.store(0); g_diag.stage = Stage::Disabled; return; }
+    if (!s.enabled.load()) { g_locked.store(0); clear_mode0_look(); g_diag.stage = Stage::Disabled; return; }
 
     const int key = s.aim_key.load();
     if (key != 0 && !(GetAsyncKeyState(key) & 0x8000)) {
         g_locked.store(0);
+        clear_mode0_look();
         g_diag.stage = Stage::KeyWaiting;
         return;
     }
@@ -344,6 +385,7 @@ void tick() {
     Camera cam{};
     scene().read(ents, cam);
     if (ents.empty() || cam.width <= 0.f) {
+        clear_mode0_look();
         g_diag.stage = Stage::NoTargets;
         g_diag.candidates = 0;
         g_diag.in_fov     = 0;
@@ -352,7 +394,6 @@ void tick() {
 
     const bool  team_check = s.team_check.load();
     const bool  sticky     = s.sticky.load();
-    const int   mode       = s.aim_mode.load();
     const float fov_px     = s.fov.load();
     const float max_d      = s.max_distance.load();
     const float smoothing  = std::max(1.f, s.smoothing.load());
@@ -401,6 +442,7 @@ void tick() {
 
     if (!best) {
         g_locked.store(0);
+        clear_mode0_look();
         g_diag.stage = Stage::NoTargets;
         return;
     }
@@ -412,50 +454,34 @@ void tick() {
     const float pz = best->aim_z + best->vz * pred_t;
     { ImVec2 tsp; if (project(cam, px, py, pz, tsp)) { g_diag.target_sx = tsp.x; g_diag.target_sy = tsp.y; } }
 
-    bool ok = false;
-    if (mode == 0) {
+    ImVec2 sp;
+    if (!project(cam, px, py, pz, sp)) return;
 
-        ImVec2 sp;
-        if (!project(cam, px, py, pz, sp)) return;
-
-        const float sdx = sp.x - aim_point.x;
-        const float sdy = sp.y - aim_point.y;
-        const float pixel_delta = std::sqrt(sdx*sdx + sdy*sdy);
-        if (pixel_delta < 1.f) {
-
-            g_diag.stage = Stage::Locked;
-            return;
-        }
-
-        float target[3] = { px, py, pz };
-        const float blend = 1.f / smoothing;
-        ok = write_camera_rotation(roblox::ctx().camera, target, blend > 1.f ? 1.f : blend);
-    } else if (mode == 2) {
-
-        ImVec2 sp;
-        if (!project(cam, px, py, pz, sp)) return;
-
-        const float sdx = sp.x - aim_point.x;
-        const float sdy = sp.y - aim_point.y;
-        if (std::sqrt(sdx*sdx + sdy*sdy) < 1.f) { g_diag.stage = Stage::Locked; return; }
-
-        float fx = px - cam.cam_x, fy = py - cam.cam_y, fz = pz - cam.cam_z;
-        normalize3(fx, fy, fz);
-        const float blend = 1.f / smoothing;
-        ok = write_viewmodel_angle(pitch_of(fx, fy, fz), yaw_of(fx, fz), blend > 1.f ? 1.f : blend);
-    } else {
-        const auto now = std::chrono::steady_clock::now();
-        if (now - g_last_move >= kMoveInterval) {
-            ImVec2 sp;
-            if (project(cam, px, py, pz, sp)) {
-                move_cursor(sp.x - aim_point.x, sp.y - aim_point.y, user_sens, smoothing);
-                g_last_move = now;
-                ok = true;
-            }
-        } else {
-            ok = true;
-        }
+    const float sdx = sp.x - aim_point.x;
+    const float sdy = sp.y - aim_point.y;
+    const float pixel_delta = std::sqrt(sdx*sdx + sdy*sdy);
+    if (pixel_delta < 1.f) {
+        g_diag.stage = Stage::Locked;
+        return;
     }
+
+    float target[3] = { px, py, pz };
+    const float blend = 1.f / smoothing;
+    const bool ok = write_camera_rotation(roblox::ctx().camera, target, blend > 1.f ? 1.f : blend);
+
+    // the forced write only changes what's rendered - the game's own notion
+    // of where the mouse is actually pointing never moves, since no real
+    // input happened. Nudging the real cursor toward the target too (same
+    // throttle as the write-spam thread) keeps that real state tracking
+    // along in the background, so releasing the aim key doesn't snap back
+    // to wherever the physical mouse was before the lock started - without
+    // this there'd be nothing to "let go of" smoothly.
+    const auto now = std::chrono::steady_clock::now();
+    if (now - g_last_move >= kMoveInterval) {
+        move_cursor(sdx, sdy, user_sens, smoothing);
+        g_last_move = now;
+    }
+
     if (ok) ++g_diag.writes_ok; else ++g_diag.writes_fail;
     g_diag.stage = Stage::Locked;
 }

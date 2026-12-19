@@ -114,6 +114,17 @@ void tick() {
         write_float(c.atmosphere, "Atmosphere", "Haze",    s.atmosphere_haze.load());
         write_color(c.atmosphere, "Atmosphere", "Color",   s.atmosphere_color.load());
     }
+
+    if (c.terrain && s.terrain_water_enabled.load()) {
+        write_color_u8(c.terrain, "Terrain", "WaterColor",        s.terrain_water_color.load());
+        write_float(c.terrain, "Terrain", "WaterTransparency",    s.terrain_water_transparency.load());
+        write_float(c.terrain, "Terrain", "WaterReflectance",     s.terrain_water_reflectance.load());
+        write_float(c.terrain, "Terrain", "WaterWaveSize",        s.terrain_water_wave_size.load());
+        write_float(c.terrain, "Terrain", "WaterWaveSpeed",       s.terrain_water_wave_speed.load());
+    }
+
+    if (c.terrain && s.terrain_grass_enabled.load())
+        write_float(c.terrain, "Terrain", "GrassLength", s.terrain_grass_length.load());
 }
 
 }

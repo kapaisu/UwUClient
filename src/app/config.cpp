@@ -89,6 +89,7 @@ json build_json() {
         {"color",        e.color       .load()},
         {"health",       e.health      .load()},
         {"names",        e.names       .load()},
+        {"weapon",       e.weapon      .load()},
         {"distance",     e.distance    .load()},
         {"tracers",      e.tracers     .load()},
         {"skeleton",     e.skeleton    .load()},
@@ -149,6 +150,14 @@ json build_json() {
         {"atmosphere_glare",        w.atmosphere_glare       .load()},
         {"atmosphere_haze",         w.atmosphere_haze        .load()},
         {"atmosphere_color",        w.atmosphere_color       .load()},
+        {"terrain_water_enabled",      w.terrain_water_enabled     .load()},
+        {"terrain_water_color",        w.terrain_water_color       .load()},
+        {"terrain_water_transparency", w.terrain_water_transparency.load()},
+        {"terrain_water_reflectance",  w.terrain_water_reflectance .load()},
+        {"terrain_water_wave_size",    w.terrain_water_wave_size   .load()},
+        {"terrain_water_wave_speed",   w.terrain_water_wave_speed  .load()},
+        {"terrain_grass_enabled",      w.terrain_grass_enabled     .load()},
+        {"terrain_grass_length",       w.terrain_grass_length      .load()},
     };
     auto& a = features::settings().aimbot;
     j["aimbot"] = {
@@ -157,7 +166,6 @@ json build_json() {
         {"team_check",   a.team_check  .load()},
         {"draw_fov",     a.draw_fov    .load()},
         {"aim_at_center", a.aim_at_center.load()},
-        {"aim_mode",     a.aim_mode    .load()},
         {"aim_key",      a.aim_key     .load()},
         {"hitbox",       a.hitbox      .load()},
         {"fov",          a.fov         .load()},
@@ -214,6 +222,7 @@ void apply_json(const json& j) {
         if (e.contains("color"))        s.color       .store(e["color"].get<uint32_t>());
         if (e.contains("health"))       s.health      .store(e["health"].get<bool>());
         if (e.contains("names"))        s.names       .store(e["names"].get<bool>());
+        if (e.contains("weapon"))       s.weapon      .store(e["weapon"].get<bool>());
         if (e.contains("distance"))     s.distance    .store(e["distance"].get<bool>());
         if (e.contains("tracers"))      s.tracers     .store(e["tracers"].get<bool>());
         if (e.contains("skeleton"))     s.skeleton    .store(e["skeleton"].get<bool>());
@@ -276,6 +285,14 @@ void apply_json(const json& j) {
         if (w.contains("atmosphere_glare"))         s.atmosphere_glare       .store(w["atmosphere_glare"].get<float>());
         if (w.contains("atmosphere_haze"))          s.atmosphere_haze        .store(w["atmosphere_haze"].get<float>());
         if (w.contains("atmosphere_color"))         s.atmosphere_color       .store(w["atmosphere_color"].get<uint32_t>());
+        if (w.contains("terrain_water_enabled"))      s.terrain_water_enabled     .store(w["terrain_water_enabled"].get<bool>());
+        if (w.contains("terrain_water_color"))        s.terrain_water_color       .store(w["terrain_water_color"].get<uint32_t>());
+        if (w.contains("terrain_water_transparency")) s.terrain_water_transparency.store(w["terrain_water_transparency"].get<float>());
+        if (w.contains("terrain_water_reflectance"))  s.terrain_water_reflectance .store(w["terrain_water_reflectance"].get<float>());
+        if (w.contains("terrain_water_wave_size"))    s.terrain_water_wave_size   .store(w["terrain_water_wave_size"].get<float>());
+        if (w.contains("terrain_water_wave_speed"))   s.terrain_water_wave_speed  .store(w["terrain_water_wave_speed"].get<float>());
+        if (w.contains("terrain_grass_enabled"))      s.terrain_grass_enabled     .store(w["terrain_grass_enabled"].get<bool>());
+        if (w.contains("terrain_grass_length"))       s.terrain_grass_length      .store(w["terrain_grass_length"].get<float>());
     }
     if (j.contains("aimbot")) {
         const auto& a = j["aimbot"];
@@ -285,7 +302,6 @@ void apply_json(const json& j) {
         if (a.contains("team_check"))   s.team_check  .store(a["team_check"].get<bool>());
         if (a.contains("draw_fov"))     s.draw_fov    .store(a["draw_fov"].get<bool>());
         if (a.contains("aim_at_center")) s.aim_at_center.store(a["aim_at_center"].get<bool>());
-        if (a.contains("aim_mode"))     s.aim_mode    .store(a["aim_mode"].get<int>());
         if (a.contains("aim_key"))      s.aim_key     .store(a["aim_key"].get<int>());
         if (a.contains("hitbox"))       s.hitbox      .store(a["hitbox"].get<int>());
         if (a.contains("fov"))          s.fov         .store(a["fov"].get<float>());

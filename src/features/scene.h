@@ -13,6 +13,12 @@ struct Bone {
     float x = 0.f, y = 0.f, z = 0.f;
     float width = 0.f;
 
+    // full oriented size + rotation, for drawing the part's actual projected
+    // box outline instead of a bone-to-bone capsule guess - rot is row-major
+    // 3x3 (right/up/back basis vectors), identity when not populated
+    float size_x = 0.f, size_y = 0.f, size_z = 0.f;
+    float rot[9] = { 1,0,0, 0,1,0, 0,0,1 };
+
     bool  valid = false;
 };
 
@@ -26,6 +32,7 @@ struct Entity {
     uintptr_t   player;
     uintptr_t   team;
     std::string name;
+    std::string weapon;
 
     int  rig_type = 0;
     Bone head;

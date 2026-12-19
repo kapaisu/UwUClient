@@ -10,7 +10,7 @@ void ui::tabs::aimbot(const TabCategory tab)
 
     auto& s = lit::features::settings().aimbot;
 
-    if (ui::begin_child_left("main", 280))
+    if (ui::begin_child_left("main", 380))
     {
         bool enabled    = s.enabled.load();
         bool sticky     = s.sticky.load();
@@ -19,7 +19,6 @@ void ui::tabs::aimbot(const TabCategory tab)
         bool aim_center = s.aim_at_center.load();
         int  key        = s.aim_key.load();
         int  hitbox     = s.hitbox.load();
-        int  mode       = s.aim_mode.load();
 
         if (ImGui::Checkbox("enabled",     &enabled))    { s.enabled.store(enabled);       lit::app::config::save(); }
         if (ImGui::Checkbox("sticky lock", &sticky))     { s.sticky.store(sticky);         lit::app::config::save(); }
@@ -27,12 +26,6 @@ void ui::tabs::aimbot(const TabCategory tab)
         if (ImGui::Checkbox("draw fov",    &draw_fov))   { s.draw_fov.store(draw_fov);     lit::app::config::save(); }
         if (ImGui::Checkbox("aim from crosshair (locked-cursor games)", &aim_center)) {
             s.aim_at_center.store(aim_center);
-            lit::app::config::save();
-        }
-
-        const char* modes[] = { "camera write", "cursor move", "viewmodel write" };
-        if (ImGui::Combo("aim mode", &mode, modes, IM_ARRAYSIZE(modes))) {
-            s.aim_mode.store(mode);
             lit::app::config::save();
         }
 
@@ -61,7 +54,7 @@ void ui::tabs::aimbot(const TabCategory tab)
     }
     ImGui::EndChild();
 
-    if (ui::begin_child_right("tuning", 280))
+    if (ui::begin_child_right("tuning", 380))
     {
         float fov         = s.fov.load();
         float smoothing   = s.smoothing.load();

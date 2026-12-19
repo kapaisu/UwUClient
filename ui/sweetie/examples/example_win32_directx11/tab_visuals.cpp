@@ -35,6 +35,7 @@ void ui::tabs::visuals(const TabCategory tab)
         checkbox_cell("color by team",      s.color_by_team);
         checkbox_cell("health bar",         s.health);
         checkbox_cell("names",              s.names);
+        checkbox_cell("weapon",             s.weapon);
         checkbox_cell("distance",           s.distance);
         checkbox_cell("tracers",            s.tracers);
         checkbox_cell("skeleton",           s.skeleton);

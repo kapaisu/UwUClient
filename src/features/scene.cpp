@@ -68,19 +68,20 @@ bool read_part_pos(uintptr_t part, float& x, float& y, float& z, float& vx, floa
     return true;
 }
 
-bool read_part_width(uintptr_t part, float& out_width) {
+// Size and Rotation both live on the Primitive, same indirection as Position
+// above - BasePart has no Size/Rotation fields of its own. Pulling the real
+// oriented box (not just a width scalar) is what lets esp.cpp draw each
+// part's actual projected outline instead of a bone-to-bone capsule guess.
+bool read_part_box(uintptr_t part, float size[3], float rot[9]) {
     if (!part) return false;
-    // Size lives on the Primitive, same indirection as Position above -
-    // BasePart has no Size field of its own, so this always failed silently
-    // and every limb fell back to a guessed radius instead of its real width
     const uint32_t o_prim = roblox::offsets::get("BasePart", "Primitive");
     const uint32_t o_size = roblox::offsets::get("Primitive", "Size");
+    const uint32_t o_rot  = roblox::offsets::get("Primitive", "Rotation");
     if (!o_prim || !o_size) return false;
     const uintptr_t prim = memory::read<uintptr_t>(roblox::ctx().proc, part + o_prim);
     if (!prim) return false;
-    float s[3]{};
-    if (!memory::read_raw(roblox::ctx().proc, prim + o_size, s, sizeof(s))) return false;
-    out_width = std::max(s[0], s[2]);
+    if (!memory::read_raw(roblox::ctx().proc, prim + o_size, size, 12)) return false;
+    if (o_rot) memory::read_raw(roblox::ctx().proc, prim + o_rot, rot, 36);
     return true;
 }
 
@@ -89,7 +90,13 @@ Bone read_bone(const std::unordered_map<std::string, uintptr_t>& parts, std::str
     float vx, vy, vz;
     const uintptr_t part = find(parts, name);
     b.valid = read_part_pos(part, b.x, b.y, b.z, vx, vy, vz);
-    if (b.valid) read_part_width(part, b.width);
+    if (b.valid) {
+        float size[3]{};
+        if (read_part_box(part, size, b.rot)) {
+            b.size_x = size[0]; b.size_y = size[1]; b.size_z = size[2];
+            b.width = (size[0] + size[2]) * 0.5f;
+        }
+    }
     return b;
 }
 
@@ -259,6 +266,9 @@ void refresh_scene() {
         read_humanoid(parts, character, e.health, e.max_health, e.rig_type);
         if (e.max_health <= 0.f) { e.health = 0.f; e.max_health = 100.f; }
         e.name = roblox::instance::name(player);
+
+        if (const uintptr_t tool = roblox::instance::find_child_by_class(character, "Tool"))
+            e.weapon = roblox::instance::name(tool);
 
         e.head = read_bone(parts, "Head");
         if (e.rig_type == 1) {

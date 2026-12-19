@@ -198,97 +198,89 @@ void draw_character_glow(ImDrawList* dl, const Camera& cam, const Entity& e, uin
     }
 }
 
-void draw_capsule(ImDrawList* dl, ImVec2 a, ImVec2 b, uint32_t col, float radius) {
-    ImVec2 d(b.x - a.x, b.y - a.y);
-    const float len = std::sqrt(d.x * d.x + d.y * d.y);
-    if (len < 1e-4f) { dl->AddCircleFilled(a, radius, col, 16); return; }
-    const ImVec2 perp(-d.y / len * radius, d.x / len * radius);
-
-    const ImVec2 quad[4] = {
-        ImVec2(a.x + perp.x, a.y + perp.y),
-        ImVec2(b.x + perp.x, b.y + perp.y),
-        ImVec2(b.x - perp.x, b.y - perp.y),
-        ImVec2(a.x - perp.x, a.y - perp.y),
+// 2D convex hull (Andrew's monotone chain) - the 8 projected box corners
+// aren't already in drawable order, this puts them into one so
+// AddConvexPolyFilled/the outline polyline don't self-intersect
+int convex_hull(ImVec2* pts, int n, ImVec2* out) {
+    if (n < 3) { for (int i = 0; i < n; ++i) out[i] = pts[i]; return n; }
+    std::sort(pts, pts + n, [](const ImVec2& a, const ImVec2& b) {
+        return a.x != b.x ? a.x < b.x : a.y < b.y;
+    });
+    auto cross = [](const ImVec2& o, const ImVec2& a, const ImVec2& b) {
+        return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
     };
-    dl->AddConvexPolyFilled(quad, 4, col);
-    dl->AddCircleFilled(a, radius, col, 12);
-    dl->AddCircleFilled(b, radius, col, 12);
+    int k = 0;
+    for (int i = 0; i < n; ++i) {
+        while (k >= 2 && cross(out[k - 2], out[k - 1], pts[i]) <= 0) --k;
+        out[k++] = pts[i];
+    }
+    const int lower = k + 1;
+    for (int i = n - 2; i >= 0; --i) {
+        while (k >= lower && cross(out[k - 2], out[k - 1], pts[i]) <= 0) --k;
+        out[k++] = pts[i];
+    }
+    return k - 1; // last point duplicates the first
 }
 
-void draw_capsule_wire(ImDrawList* dl, ImVec2 a, ImVec2 b, uint32_t col, float radius, float thickness) {
-    ImVec2 d(b.x - a.x, b.y - a.y);
-    const float len = std::sqrt(d.x * d.x + d.y * d.y);
-    if (len < 1e-4f) { dl->AddCircle(a, radius, col, 16, thickness); return; }
-    const ImVec2 perp(-d.y / len * radius, d.x / len * radius);
+// projects a part's real oriented box (Primitive Position/Rotation/Size) to
+// its true screen-space silhouette, instead of guessing a capsule between
+// two joints - this is what actually traces the part's real shape rather
+// than an approximation of it
+int project_part_hull(const Camera& cam, const Bone& b, ImVec2* hull_out) {
+    if (!b.valid || b.size_x <= 0.f || b.size_y <= 0.f || b.size_z <= 0.f) return 0;
+    const float hx = b.size_x * 0.5f, hy = b.size_y * 0.5f, hz = b.size_z * 0.5f;
+    const float* m = b.rot;
 
-    dl->AddLine(ImVec2(a.x + perp.x, a.y + perp.y), ImVec2(b.x + perp.x, b.y + perp.y), col, thickness);
-    dl->AddLine(ImVec2(a.x - perp.x, a.y - perp.y), ImVec2(b.x - perp.x, b.y - perp.y), col, thickness);
-    dl->AddCircle(a, radius, col, 12, thickness);
-    dl->AddCircle(b, radius, col, 12, thickness);
+    ImVec2 screen[8];
+    int n = 0;
+    for (int ix = -1; ix <= 1; ix += 2)
+    for (int iy = -1; iy <= 1; iy += 2)
+    for (int iz = -1; iz <= 1; iz += 2) {
+        const float lx = ix * hx, ly = iy * hy, lz = iz * hz;
+        const float wx = b.x + lx * m[0] + ly * m[1] + lz * m[2];
+        const float wy = b.y + lx * m[3] + ly * m[4] + lz * m[5];
+        const float wz = b.z + lx * m[6] + ly * m[7] + lz * m[8];
+        ImVec2 sp;
+        if (project(cam, wx, wy, wz, sp)) screen[n++] = sp;
+    }
+    if (n < 3) return 0;
+    return convex_hull(screen, n, hull_out);
 }
 
-void chams_join(ImDrawList* dl, const Camera& cam, const Bone& a, const Bone& b, uint32_t col,
-                 float fallback_radius, float px_per_stud, int style, float fill_alpha_mult) {
-    if (!a.valid || !b.valid) return;
-    ImVec2 sa, sb;
-    if (!project(cam, a.x, a.y, a.z, sa)) return;
-    if (!project(cam, b.x, b.y, b.z, sb)) return;
-
-    const float w = std::max(a.width, b.width);
-    const float radius = w > 0.f ? std::clamp(w * 0.5f * px_per_stud, fallback_radius * 0.4f, fallback_radius * 2.2f)
-                                  : fallback_radius;
+void draw_part_chams(ImDrawList* dl, const Camera& cam, const Bone& b, uint32_t col, int style, float fill_alpha_mult) {
+    ImVec2 hull[16];
+    const int n = project_part_hull(cam, b, hull);
+    if (n < 3) return;
 
     if (style == 0) {
-        draw_capsule(dl, sa, sb, with_alpha(col, fill_alpha_mult), radius);
+        dl->AddConvexPolyFilled(hull, n, with_alpha(col, fill_alpha_mult));
         return;
     }
-    if (style == 2) {
-        draw_capsule(dl, sa, sb, with_alpha(col, fill_alpha_mult * 0.35f), radius);
-    }
-    draw_capsule_wire(dl, sa, sb, col, radius, 1.4f);
+    if (style == 2) dl->AddConvexPolyFilled(hull, n, with_alpha(col, fill_alpha_mult * 0.35f));
+    dl->AddPolyline(hull, n, col, ImDrawFlags_Closed, 1.4f);
 }
 
-void draw_chams(ImDrawList* dl, const Camera& cam, const Entity& e, uint32_t col, float body_h,
+void draw_chams(ImDrawList* dl, const Camera& cam, const Entity& e, uint32_t col, float /*body_h*/,
                  int style, float fill_alpha_mult) {
-    const float r_torso = body_h * 0.09f;
-    const float r_limb  = body_h * 0.045f;
-    const float r_head  = body_h * 0.095f;
-
-    const float px_per_stud = body_h / 7.f;
-
     if (e.rig_type == 1) {
-        chams_join(dl, cam, e.head,        e.upper_torso, col, r_torso, px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.upper_torso, e.lower_torso, col, r_torso, px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.upper_torso, e.l_up_arm,    col, r_limb,  px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.l_up_arm,    e.l_hand,      col, r_limb,  px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.upper_torso, e.r_up_arm,    col, r_limb,  px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.r_up_arm,    e.r_hand,      col, r_limb,  px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.lower_torso, e.l_up_leg,    col, r_limb,  px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.l_up_leg,    e.l_foot,      col, r_limb,  px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.lower_torso, e.r_up_leg,    col, r_limb,  px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.r_up_leg,    e.r_foot,      col, r_limb,  px_per_stud, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.head,        col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.upper_torso, col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.lower_torso, col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.l_up_arm,    col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.l_hand,      col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.r_up_arm,    col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.r_hand,      col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.l_up_leg,    col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.l_foot,      col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.r_up_leg,    col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.r_foot,      col, style, fill_alpha_mult);
     } else {
-        chams_join(dl, cam, e.head,  e.torso, col, r_torso, px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.torso, e.l_arm, col, r_limb,  px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.torso, e.r_arm, col, r_limb,  px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.torso, e.l_leg, col, r_limb,  px_per_stud, style, fill_alpha_mult);
-        chams_join(dl, cam, e.torso, e.r_leg, col, r_limb,  px_per_stud, style, fill_alpha_mult);
-    }
-
-    const float head_r = e.head.width > 0.f
-        ? std::clamp(e.head.width * 0.5f * px_per_stud, r_head * 0.5f, r_head * 1.8f)
-        : r_head;
-
-    if (e.head.valid) {
-        ImVec2 hp;
-        if (project(cam, e.head.x, e.head.y, e.head.z, hp)) {
-            if (style == 0) {
-                dl->AddCircleFilled(hp, head_r, with_alpha(col, fill_alpha_mult), 20);
-            } else {
-                if (style == 2) dl->AddCircleFilled(hp, head_r, with_alpha(col, fill_alpha_mult * 0.35f), 20);
-                dl->AddCircle(hp, head_r, col, 20, 1.4f);
-            }
-        }
+        draw_part_chams(dl, cam, e.head,  col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.torso, col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.l_arm, col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.r_arm, col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.l_leg, col, style, fill_alpha_mult);
+        draw_part_chams(dl, cam, e.r_leg, col, style, fill_alpha_mult);
     }
 }
 
@@ -313,7 +305,8 @@ void draw(ImDrawList* dl) {
     const float chams_alpha = s.chams_alpha.load();
     const bool  glow_on    = s.glow.load();
     const bool  rainbow    = s.rainbow.load();
-    const bool  draw_name  = s.names.load();
+    const bool  draw_name   = s.names.load();
+    const bool  draw_weapon = s.weapon.load();
     const bool  draw_hp    = s.health.load();
     const bool  draw_dist  = s.distance.load();
     const bool  draw_trace = s.tracers.load();
@@ -406,11 +399,20 @@ void draw(ImDrawList* dl) {
                 health_color(pct));
         }
 
+        float name_top = tl.y;
         if (draw_name && !e.name.empty()) {
             const ImVec2 ts = ImGui::CalcTextSize(e.name.c_str());
-            const ImVec2 tp(cx - ts.x * 0.5f, tl.y - ts.y - 2.f);
+            const ImVec2 tp(cx - ts.x * 0.5f, name_top - ts.y - 2.f);
             dl->AddText(ImVec2(tp.x + 1, tp.y + 1), IM_COL32(0, 0, 0, 220), e.name.c_str());
             dl->AddText(tp, IM_COL32(255, 255, 255, 235), e.name.c_str());
+            name_top = tp.y;
+        }
+
+        if (draw_weapon && !e.weapon.empty()) {
+            const ImVec2 ts = ImGui::CalcTextSize(e.weapon.c_str());
+            const ImVec2 tp(cx - ts.x * 0.5f, name_top - ts.y - 2.f);
+            dl->AddText(ImVec2(tp.x + 1, tp.y + 1), IM_COL32(0, 0, 0, 220), e.weapon.c_str());
+            dl->AddText(tp, IM_COL32(255, 210, 120, 235), e.weapon.c_str());
         }
 
         if (draw_dist) {

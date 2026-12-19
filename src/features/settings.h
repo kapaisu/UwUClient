@@ -12,7 +12,6 @@ struct Aimbot {
     std::atomic<bool>  draw_fov{false};
 
     std::atomic<bool>  aim_at_center{true};
-    std::atomic<int>   aim_mode{1};
 
     std::atomic<int>   aim_key{0x02};
     std::atomic<int>   hitbox{0};
@@ -50,6 +49,7 @@ struct Esp {
     std::atomic<uint32_t> color{0xFFFFFFFFu};
     std::atomic<bool> health{true};
     std::atomic<bool> names{true};
+    std::atomic<bool> weapon{true};
     std::atomic<bool> distance{true};
     std::atomic<bool> tracers{false};
     std::atomic<bool> skeleton{false};
@@ -123,6 +123,16 @@ struct World {
     std::atomic<float> atmosphere_glare{0.f};
     std::atomic<float> atmosphere_haze{0.f};
     std::atomic<uint32_t> atmosphere_color{0xFFFFFFFFu};
+
+    std::atomic<bool>  terrain_water_enabled{false};
+    std::atomic<uint32_t> terrain_water_color{0xFF3A6EA5u};
+    std::atomic<float> terrain_water_transparency{0.6f};
+    std::atomic<float> terrain_water_reflectance{0.1f};
+    std::atomic<float> terrain_water_wave_size{0.15f};
+    std::atomic<float> terrain_water_wave_speed{20.f};
+
+    std::atomic<bool>  terrain_grass_enabled{false};
+    std::atomic<float> terrain_grass_length{0.2f};
 };
 
 struct Misc {
