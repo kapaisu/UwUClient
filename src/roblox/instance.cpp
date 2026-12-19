@@ -112,4 +112,27 @@ uintptr_t find_child_by_class(uintptr_t inst, std::string_view target) {
     return 0;
 }
 
+namespace {
+
+uintptr_t find_descendant(uintptr_t inst, std::string_view target, int max_depth, bool by_class) {
+    if (!inst || max_depth <= 0) return 0;
+    for (auto c : children(inst)) {
+        if ((by_class ? class_name(c) : name(c)) == target) return c;
+    }
+    for (auto c : children(inst)) {
+        if (auto found = find_descendant(c, target, max_depth - 1, by_class)) return found;
+    }
+    return 0;
+}
+
+}
+
+uintptr_t find_descendant_by_name(uintptr_t inst, std::string_view target, int max_depth) {
+    return find_descendant(inst, target, max_depth, false);
+}
+
+uintptr_t find_descendant_by_class(uintptr_t inst, std::string_view target, int max_depth) {
+    return find_descendant(inst, target, max_depth, true);
+}
+
 }

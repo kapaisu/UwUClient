@@ -1,4 +1,4 @@
-// C++17/20, Windows 11, MSVC x64 - manual-map DLL injector (loader side)
+
 #include "manual_map.h"
 
 #include <fstream>
@@ -9,20 +9,13 @@ namespace injector {
 
 namespace {
 
-// everything the remote stub needs, laid out as plain data so it survives a raw
-// WriteProcessMemory copy into the target's address space
 struct MapData {
-    BYTE*  image_base;                                             // remote base of the copied image
+    BYTE*  image_base;
     decltype(&LoadLibraryA)   fn_LoadLibraryA;
     decltype(&GetProcAddress) fn_GetProcAddress;
     decltype(&DisableThreadLibraryCalls) fn_DisableThreadLibraryCalls;
 };
 
-// runs INSIDE the target process via CreateRemoteThread. Must not touch any global/
-// static data or call anything the compiler can't resolve through the MapData function
-// pointers - there is no import table for *this* function, only for the mapped image.
-// /GS- and noinline on this TU keep the compiler from inserting a security-cookie
-// check or folding this into another function before we measure its byte range.
 DWORD WINAPI remote_stub(LPVOID param) {
     auto* data = reinterpret_cast<MapData*>(param);
     BYTE* base = data->image_base;
@@ -30,7 +23,6 @@ DWORD WINAPI remote_stub(LPVOID param) {
     auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
     auto* nt  = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
 
-    // relocations: delta between where it was linked and where we actually landed
     const ptrdiff_t delta = reinterpret_cast<ptrdiff_t>(base) - nt->OptionalHeader.ImageBase;
     if (delta != 0 && nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC].Size) {
         auto* reloc = reinterpret_cast<IMAGE_BASE_RELOCATION*>(
@@ -53,7 +45,6 @@ DWORD WINAPI remote_stub(LPVOID param) {
         }
     }
 
-    // imports: walk every descriptor, LoadLibraryA the dependency, GetProcAddress each thunk
     if (nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].Size) {
         auto* imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(
             base + nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
@@ -79,7 +70,6 @@ DWORD WINAPI remote_stub(LPVOID param) {
         }
     }
 
-    // TLS callbacks run before DllMain on a real loader - mirror that here if the dll has any
     if (nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_TLS].Size) {
         auto* tls = reinterpret_cast<IMAGE_TLS_DIRECTORY64*>(
             base + nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_TLS].VirtualAddress);
@@ -96,8 +86,6 @@ DWORD WINAPI remote_stub(LPVOID param) {
     return 0;
 }
 
-// one byte past remote_stub's last instruction: used only to measure how many bytes
-// of this module's .text to copy into the target along with the function itself
 void remote_stub_end() {}
 
 }
@@ -125,7 +113,6 @@ bool manual_map(DWORD pid, const std::wstring& dll_path) {
         VirtualAllocEx(proc, nullptr, nt->OptionalHeader.SizeOfImage, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
     if (!remote_base) { std::fprintf(stderr, "[-] VirtualAllocEx failed: %lu\n", GetLastError()); CloseHandle(proc); return false; }
 
-    // headers, then each section at its own virtual offset (keeps alignment/padding intact)
     WriteProcessMemory(proc, remote_base, image.data(), nt->OptionalHeader.SizeOfHeaders, nullptr);
     auto* section = IMAGE_FIRST_SECTION(nt);
     for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section) {
@@ -134,9 +121,6 @@ bool manual_map(DWORD pid, const std::wstring& dll_path) {
             image.data() + section->PointerToRawData, section->SizeOfRawData, nullptr);
     }
 
-    // kernel32 loads at the same base in every process on a given boot (shared system DLL,
-    // not relocated per-process even with ASLR) - so these local addresses are also valid
-    // inside the target, which is what lets the remote stub call them with no exports to walk
     MapData data{};
     data.image_base                  = remote_base;
     data.fn_LoadLibraryA              = LoadLibraryA;

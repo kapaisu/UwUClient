@@ -1,6 +1,7 @@
 #include "roblox.h"
 #include "offsets.h"
 #include "instance.h"
+#include "viewmodel_config.h"
 #include "../core/memory.h"
 
 namespace lit::roblox {
@@ -110,6 +111,26 @@ void refresh_pointers() {
         ? memory::read<uintptr_t>(c.proc, c.players + o_local)
         : 0;
 
+    if (c.local_player && !c.player_gui)
+        c.player_gui = instance::find_child_by_name(c.local_player, "PlayerGui");
+
+    {
+        using namespace viewmodel_config;
+        auto resolve = [&](const char* target) -> uintptr_t {
+            uintptr_t found = 0;
+            if (c.player_gui) found = instance::find_descendant_by_name(c.player_gui, target);
+            if (!found && c.workspace) found = instance::find_descendant_by_name(c.workspace, target);
+            if (!found && c.camera)    found = instance::find_descendant_by_name(c.camera, target);
+            return found;
+        };
+        if (!c.viewmodel && kViewmodelName[0])
+            c.viewmodel = resolve(kViewmodelName);
+        if (!c.viewmodel_pitch && kViewmodelPitchName[0])
+            c.viewmodel_pitch = resolve(kViewmodelPitchName);
+        if (!c.viewmodel_yaw && kViewmodelYawName[0])
+            c.viewmodel_yaw = resolve(kViewmodelYawName);
+    }
+
     c.ready.store(c.data_model && c.workspace);
 }
 
@@ -119,6 +140,7 @@ void detach() {
     c.data_model = c.workspace = c.players = c.local_player = c.camera = 0;
     c.mouse_service = 0;
     c.lighting = c.sky = c.atmosphere = 0;
+    c.player_gui = c.viewmodel = c.viewmodel_pitch = c.viewmodel_yaw = 0;
     c.ready.store(false);
 }
 

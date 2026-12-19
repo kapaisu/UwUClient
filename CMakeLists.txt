@@ -39,6 +39,7 @@ set(UI_SRC
 set(LIT_SRC
     "src/core/process.cpp"
     "src/core/memory.cpp"
+    "src/core/syscalls.cpp"
     "src/core/net.cpp"
     "src/core/log.cpp"
     "src/roblox/roblox.cpp"

@@ -17,6 +17,10 @@ struct Context {
     uintptr_t lighting      = 0;
     uintptr_t sky           = 0;
     uintptr_t atmosphere    = 0;
+    uintptr_t player_gui      = 0;
+    uintptr_t viewmodel       = 0;
+    uintptr_t viewmodel_pitch = 0;
+    uintptr_t viewmodel_yaw   = 0;
     std::atomic<bool> ready{false};
 };
 

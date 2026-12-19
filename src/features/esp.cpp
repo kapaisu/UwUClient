@@ -25,9 +25,6 @@ bool project(const Camera& c, float x, float y, float z, ImVec2& out) {
     return true;
 }
 
-// same as project() but valid for points behind the camera too: when w is negative (behind),
-// negating x/y/w before the divide reflects the point back through the camera, giving the
-// correct screen-edge direction to point an off-screen arrow in instead of a garbage result
 ImVec2 project_direction(const Camera& c, float x, float y, float z) {
     const auto& m = c.vp;
     float px = m[0]*x + m[1]*y + m[2] *z + m[3];
@@ -39,7 +36,6 @@ ImVec2 project_direction(const Camera& c, float x, float y, float z) {
     return ImVec2((c.width * 0.5f) * (px * inv_w + 1.f), (c.height * 0.5f) * (1.f - py * inv_w));
 }
 
-// clamps a direction-from-center point onto the edge of the viewport, inset by margin
 ImVec2 clamp_to_edge(const ImVec2& center, const ImVec2& dir_point, float width, float height, float margin) {
     ImVec2 d(dir_point.x - center.x, dir_point.y - center.y);
     if (std::fabs(d.x) < 1e-5f && std::fabs(d.y) < 1e-5f) d.x = 1.f;
@@ -86,9 +82,6 @@ uint32_t rainbow_color(double t) {
     return IM_COL32((int)(r * 255), (int)(g * 255), (int)(b * 255), 235);
 }
 
-// stable team -> color mapping without any config: hash the team instance pointer into a
-// hue so every distinct team gets its own consistent, well-separated color every run.
-// team == 0 (no team / FFA) gets a fixed neutral white instead of a hashed hue.
 uint32_t team_color(uintptr_t team) {
     if (!team) return IM_COL32(255, 255, 255, 235);
     uint64_t h = (uint64_t)team;
@@ -157,8 +150,6 @@ void draw_skeleton(ImDrawList* dl, const Camera& cam, const Entity& e, uint32_t 
     }
 }
 
-// "glow chams" outlining the actual character - a blurred line along each skeleton bone
-// (same joints the skeleton toggle uses) instead of a glow around the rectangular ESP box
 void glow_join(ImDrawList* dl, const Camera& cam, const Bone& a, const Bone& b, uint32_t col, float alpha_mult) {
     if (!a.valid || !b.valid) return;
     ImVec2 sa, sb;
@@ -207,10 +198,6 @@ void draw_character_glow(ImDrawList* dl, const Camera& cam, const Entity& e, uin
     }
 }
 
-// solid player-shaped chams (see reference: a flat-filled silhouette, not a box or a thin
-// outline). No mesh data is available from a 2D overlay with no render hook into Roblox's
-// own pipeline, so this approximates the body with filled capsules along each skeleton bone,
-// radius scaled to the player's on-screen size so it holds proportion at any distance.
 void draw_capsule(ImDrawList* dl, ImVec2 a, ImVec2 b, uint32_t col, float radius) {
     ImVec2 d(b.x - a.x, b.y - a.y);
     const float len = std::sqrt(d.x * d.x + d.y * d.y);
@@ -228,8 +215,6 @@ void draw_capsule(ImDrawList* dl, ImVec2 a, ImVec2 b, uint32_t col, float radius
     dl->AddCircleFilled(b, radius, col, 12);
 }
 
-// outline-only version of draw_capsule: the two side edges plus circle outlines at both
-// ends, used by the wireframe chams styles instead of a solid fill
 void draw_capsule_wire(ImDrawList* dl, ImVec2 a, ImVec2 b, uint32_t col, float radius, float thickness) {
     ImVec2 d(b.x - a.x, b.y - a.y);
     const float len = std::sqrt(d.x * d.x + d.y * d.y);
@@ -242,10 +227,6 @@ void draw_capsule_wire(ImDrawList* dl, ImVec2 a, ImVec2 b, uint32_t col, float r
     dl->AddCircle(b, radius, col, 12, thickness);
 }
 
-// style: 0 = filled, 1 = wireframe only, 2 = wireframe + a faint transparent fill behind it.
-// radius prefers the joint's own real BasePart width (scaled to screen pixels via
-// px_per_stud) so a bulky/skinny avatar's chams actually match its build; falls back to
-// fallback_radius (the old body-height ratio) when Size wasn't readable for that part.
 void chams_join(ImDrawList* dl, const Camera& cam, const Bone& a, const Bone& b, uint32_t col,
                  float fallback_radius, float px_per_stud, int style, float fill_alpha_mult) {
     if (!a.valid || !b.valid) return;
@@ -272,8 +253,7 @@ void draw_chams(ImDrawList* dl, const Camera& cam, const Entity& e, uint32_t col
     const float r_torso = body_h * 0.09f;
     const float r_limb  = body_h * 0.045f;
     const float r_head  = body_h * 0.095f;
-    // box() in draw() projects from root.y+3 to root.y-4, i.e. a fixed 7-stud span, so this
-    // conversion holds regardless of the avatar's actual rig height
+
     const float px_per_stud = body_h / 7.f;
 
     if (e.rig_type == 1) {
@@ -344,8 +324,6 @@ void draw(ImDrawList* dl) {
     const bool  fade       = s.fade_by_distance.load();
     const bool  by_team    = s.color_by_team.load();
 
-    // rainbow is a global animated override; otherwise each entity gets its own team color
-    // when color_by_team is on, falling back to the single manual color picker otherwise
     const ImU32 rainbow_col = rainbow ? rainbow_color(ImGui::GetTime()) : 0;
     const ImU32 manual_col  = (ImU32)s.color.load();
     const ImVec2 tracer_from(cam.width * 0.5f, cam.height);

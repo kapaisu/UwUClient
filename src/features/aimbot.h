@@ -31,9 +31,6 @@ const Diag& diag();
 void tick();
 void draw(ImDrawList* dl);
 
-// standalone silent aim - own target search, FOV, keybind/always-on and visualizer,
-// independent of the camera/cursor aimbot above (see Options.Settings.Silent in the
-// reference C# build this was ported from)
 enum class SilentStage : int {
     Disabled,
     KeyWaiting,

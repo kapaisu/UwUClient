@@ -36,7 +36,8 @@ uint32_t find_pid(std::wstring_view image_name) {
 
 bool open(Handle& out, uint32_t pid) {
     if (!pid) return false;
-    HANDLE h = OpenProcess(PROCESS_VM_READ | PROCESS_VM_WRITE | PROCESS_QUERY_INFORMATION, FALSE, pid);
+
+    HANDLE h = OpenProcess(PROCESS_VM_READ | PROCESS_VM_WRITE | PROCESS_VM_OPERATION | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!h) return false;
     out.h = h;
     out.pid = pid;

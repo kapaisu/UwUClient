@@ -1,4 +1,5 @@
 #include "memory.h"
+#include "syscalls.h"
 
 #include <windows.h>
 #include <vector>
@@ -8,13 +9,15 @@ namespace lit::memory {
 bool read_raw(const process::Handle& p, uintptr_t addr, void* out, size_t bytes) {
     if (!p.h || !addr) return false;
     SIZE_T got = 0;
-    return ReadProcessMemory(p.h, reinterpret_cast<LPCVOID>(addr), out, bytes, &got) && got == bytes;
+    NTSTATUS st = lit::syscalls::nt_read_virtual_memory(p.h, reinterpret_cast<PVOID>(addr), out, bytes, &got);
+    return st == 0 && got == bytes;
 }
 
 bool write_raw(const process::Handle& p, uintptr_t addr, const void* in, size_t bytes) {
     if (!p.h || !addr) return false;
     SIZE_T wrote = 0;
-    return WriteProcessMemory(p.h, reinterpret_cast<LPVOID>(addr), in, bytes, &wrote) && wrote == bytes;
+    NTSTATUS st = lit::syscalls::nt_write_virtual_memory(p.h, reinterpret_cast<PVOID>(addr), const_cast<void*>(in), bytes, &wrote);
+    return st == 0 && wrote == bytes;
 }
 
 uintptr_t chain(const process::Handle& p, uintptr_t base, std::initializer_list<uintptr_t> offsets) {
@@ -52,6 +55,8 @@ uintptr_t scan(const process::Handle& p, uintptr_t base, uint32_t size, const ch
     std::vector<uint8_t> buf(chunk + pat.size());
 
     for (uint32_t off = 0; off < size; ) {
+
+        Sleep(1 + (GetTickCount() & 3));
         const size_t take = std::min<size_t>(chunk + pat.size(), size - off);
         if (!read_raw(p, base + off, buf.data(), take)) { off += chunk; continue; }
 

@@ -10,34 +10,27 @@ struct Aimbot {
     std::atomic<bool>  sticky{false};
     std::atomic<bool>  team_check{true};
     std::atomic<bool>  draw_fov{false};
-    // most Roblox shooters (Rivals included) lock the OS cursor near screen center and read
-    // raw mouse delta instead, so GetCursorPos drifts/fights the game's own re-centering -
-    // using the fixed crosshair point instead of the live cursor kills that oscillation
+
     std::atomic<bool>  aim_at_center{true};
-    std::atomic<int>   aim_mode{1};  // SendInput cursor move - direct Camera.Rotation writes (mode 0)
-                                      // fight any game with its own scripted camera controller
+    std::atomic<int>   aim_mode{1};
+
     std::atomic<int>   aim_key{0x02};
     std::atomic<int>   hitbox{0};
     std::atomic<float> fov{120.f};
-    // move_cursor()'s scale = sensitivity/smoothing is the gain of the mouse-correction loop,
-    // now throttled to ~120Hz (kMoveInterval in aimbot.cpp) so each move's effect actually lands
-    // before the next correction is computed. 2.f/4.f = 0.5 converges in a couple of corrections
-    // without the overshoot-oscillation a gain >= 1 causes at any tick rate
+
     std::atomic<float> smoothing{4.f};
     std::atomic<float> sensitivity{2.f};
     std::atomic<float> prediction{0.f};
     std::atomic<float> max_distance{2000.f};
 };
 
-// standalone silent aim: separate target search, its own FOV/keybind/always-on and a
-// visualizer dot on the locked target, independent of the regular camera/cursor aimbot above
 struct SilentAim {
     std::atomic<bool>  enabled{false};
     std::atomic<bool>  always_on{false};
     std::atomic<bool>  team_check{true};
     std::atomic<bool>  visualizer{false};
-    std::atomic<bool>  aim_at_center{true};  // see Aimbot::aim_at_center - same cursor-lock issue
-    std::atomic<int>   key{0x05};             // VK_XBUTTON1 default, same spirit as a dedicated bind
+    std::atomic<bool>  aim_at_center{true};
+    std::atomic<int>   key{0x05};
     std::atomic<int>   hitbox{0};
     std::atomic<float> fov{150.f};
     std::atomic<float> prediction{0.f};
@@ -49,7 +42,7 @@ struct Esp {
     std::atomic<bool> boxes{true};
     std::atomic<bool> corner_box{false};
     std::atomic<bool> chams_enabled{false};
-    std::atomic<int>  chams_style{0};   // 0 = filled, 1 = wireframe, 2 = wireframe + transparent fill
+    std::atomic<int>  chams_style{0};
     std::atomic<float> chams_alpha{0.85f};
     std::atomic<bool> glow{false};
     std::atomic<bool> rainbow{false};
@@ -79,8 +72,6 @@ struct Movement {
     std::atomic<int>   click_teleport_key{0x04};
 };
 
-// fog/lighting/sky tweaks - reads/writes Lighting and Lighting.Sky directly, so these persist
-// only while lit is running (the server never sees them; purely a client-side visual override)
 struct World {
     std::atomic<bool>  fog_enabled{false};
     std::atomic<uint32_t> fog_color{0xFF808080u};
@@ -88,7 +79,7 @@ struct World {
     std::atomic<float> fog_end{1000.f};
 
     std::atomic<bool>  time_enabled{false};
-    std::atomic<float> clock_time{14.f}; // 0-24h
+    std::atomic<float> clock_time{14.f};
 
     std::atomic<bool>  brightness_enabled{false};
     std::atomic<float> brightness{2.f};

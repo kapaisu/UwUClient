@@ -11,15 +11,15 @@ namespace lit::features {
 
 struct Bone {
     float x = 0.f, y = 0.f, z = 0.f;
-    float width = 0.f;  // studs, max(Size.X, Size.Z) of the part - 0 if BasePart.Size wasn't
-                         // resolvable this build, in which case esp.cpp falls back to a fixed ratio
+    float width = 0.f;
+
     bool  valid = false;
 };
 
 struct Entity {
     float       x, y, z;
-    float       aim_x, aim_y, aim_z;              // regular aimbot's chosen hitbox
-    float       silent_aim_x, silent_aim_y, silent_aim_z; // silent aim's own chosen hitbox
+    float       aim_x, aim_y, aim_z;
+    float       silent_aim_x, silent_aim_y, silent_aim_z;
     float       vx, vy, vz;
     float       health;
     float       max_health;
@@ -27,15 +27,13 @@ struct Entity {
     uintptr_t   team;
     std::string name;
 
-    // resolved once per refresh from a single children() walk of the character - used for
-    // skeleton lines and the head dot. rig_type: 0 = R6, 1 = R15 (mirrors Humanoid.RigType)
     int  rig_type = 0;
     Bone head;
-    Bone torso;                           // R6
-    Bone upper_torso, lower_torso;        // R15
-    Bone l_arm, r_arm, l_leg, r_leg;       // R6
-    Bone l_up_arm, l_hand, r_up_arm, r_hand; // R15 arms (upper arm -> hand, skipping elbow)
-    Bone l_up_leg, l_foot, r_up_leg, r_foot; // R15 legs (upper leg -> foot, skipping knee)
+    Bone torso;
+    Bone upper_torso, lower_torso;
+    Bone l_arm, r_arm, l_leg, r_leg;
+    Bone l_up_arm, l_hand, r_up_arm, r_hand;
+    Bone l_up_leg, l_foot, r_up_leg, r_foot;
 };
 
 struct Camera {

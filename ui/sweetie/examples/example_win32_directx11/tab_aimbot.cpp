@@ -30,7 +30,7 @@ void ui::tabs::aimbot(const TabCategory tab)
             lit::app::config::save();
         }
 
-        const char* modes[] = { "camera write", "cursor move" };
+        const char* modes[] = { "camera write", "cursor move", "viewmodel write" };
         if (ImGui::Combo("aim mode", &mode, modes, IM_ARRAYSIZE(modes))) {
             s.aim_mode.store(mode);
             lit::app::config::save();

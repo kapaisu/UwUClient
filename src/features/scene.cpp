@@ -34,9 +34,6 @@ void SceneSnapshot::read(std::vector<Entity>& out_entities, Camera& out_camera) 
 
 namespace {
 
-// one children() walk per character per refresh instead of a fresh tree walk for every
-// single named part - skeleton alone needs up to 11 parts, so this is the difference
-// between ~1 walk and ~15 walks per entity per tick
 std::unordered_map<std::string, uintptr_t> named_children(uintptr_t inst) {
     std::unordered_map<std::string, uintptr_t> out;
     for (auto c : roblox::instance::children(inst)) {
@@ -71,9 +68,6 @@ bool read_part_pos(uintptr_t part, float& x, float& y, float& z, float& vx, floa
     return true;
 }
 
-// real per-part width/depth so chams thickness matches each avatar's actual block sizes
-// instead of one ratio guessed off total body height - offset name is the one piece to
-// re-verify against a fresh dump if chams ever render as uniformly-thin tubes again
 bool read_part_width(uintptr_t part, float& out_width) {
     if (!part) return false;
     const uint32_t o_size = roblox::offsets::get("BasePart", "Size");

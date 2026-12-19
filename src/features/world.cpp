@@ -21,6 +21,17 @@ void write_color(uintptr_t inst, const char* klass, const char* field, uint32_t 
     memory::write_raw(roblox::ctx().proc, inst + o, rgb, sizeof(rgb));
 }
 
+void write_color_u8(uintptr_t inst, const char* klass, const char* field, uint32_t col) {
+    const uint32_t o = roblox::offsets::get(klass, field);
+    if (!o || !inst) return;
+    uint8_t rgb[3] = {
+        static_cast<uint8_t>(col & 0xFF),
+        static_cast<uint8_t>((col >> 8) & 0xFF),
+        static_cast<uint8_t>((col >> 16) & 0xFF),
+    };
+    memory::write_raw(roblox::ctx().proc, inst + o, rgb, sizeof(rgb));
+}
+
 void write_float(uintptr_t inst, const char* klass, const char* field, float v) {
     const uint32_t o = roblox::offsets::get(klass, field);
     if (!o || !inst) return;
@@ -49,7 +60,7 @@ void tick() {
     if (!c.ready.load() || !c.lighting) return;
 
     if (s.fog_enabled.load()) {
-        write_color(c.lighting, "Lighting", "FogColor", s.fog_color.load());
+        write_color_u8(c.lighting, "Lighting", "FogColor", s.fog_color.load());
         write_float(c.lighting, "Lighting", "FogStart", s.fog_start.load());
         write_float(c.lighting, "Lighting", "FogEnd",   s.fog_end.load());
     }
@@ -61,10 +72,10 @@ void tick() {
         write_float(c.lighting, "Lighting", "Brightness", s.brightness.load());
 
     if (s.ambient_enabled.load())
-        write_color(c.lighting, "Lighting", "Ambient", s.ambient_color.load());
+        write_color_u8(c.lighting, "Lighting", "Ambient", s.ambient_color.load());
 
     if (s.outdoor_ambient_enabled.load())
-        write_color(c.lighting, "Lighting", "OutdoorAmbient", s.outdoor_ambient_color.load());
+        write_color_u8(c.lighting, "Lighting", "OutdoorAmbient", s.outdoor_ambient_color.load());
 
     if (s.shadows_disabled.load())
         write_bool(c.lighting, "Lighting", "GlobalShadows", false);

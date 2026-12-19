@@ -5,6 +5,7 @@
 #include "blur/directx_blur.h"
 
 #include "../../../../src/core/process.h"
+#include "../../../../src/core/syscalls.h"
 #include "../../../../src/roblox/roblox.h"
 #include "../../../../src/features/feature_manager.h"
 #include "../../../../src/features/esp.h"
@@ -30,16 +31,18 @@ int main(int, char**)
     if (lit::app::update::check_and_apply())
         return 0;
 
+    lit::syscalls::init();
+
     lit::app::config::load();
 
     lit::features::start();
 
-    WNDCLASSEXW wc = { sizeof(wc), CS_CLASSDC, WndProc, 0L, 0L, GetModuleHandle(nullptr), nullptr, nullptr, nullptr, nullptr, L"uwuclient", nullptr };
+    WNDCLASSEXW wc = { sizeof(wc), CS_CLASSDC, WndProc, 0L, 0L, GetModuleHandle(nullptr), nullptr, nullptr, nullptr, nullptr, L"SystemSettingsHost", nullptr };
     ::RegisterClassExW(&wc);
 
     HWND hwnd = ::CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-        wc.lpszClassName, L"uwuclient", WS_POPUP,
+        wc.lpszClassName, L"SystemSettingsHost", WS_POPUP,
         0, 0,
         GetSystemMetrics(SM_CXSCREEN),
         GetSystemMetrics(SM_CYSCREEN),

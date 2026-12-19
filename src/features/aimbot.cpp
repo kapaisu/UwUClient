@@ -5,6 +5,7 @@
 #include "settings.h"
 #include "../roblox/roblox.h"
 #include "../roblox/offsets.h"
+#include "../roblox/viewmodel_config.h"
 #include "../core/memory.h"
 #include "../core/log.h"
 
@@ -163,9 +164,6 @@ bool get_roblox_cursor(ImVec2& out) {
     return true;
 }
 
-// the point the aimbot treats as "where the player is currently aiming". Pass center=true
-// whenever the setting says to - see Aimbot::aim_at_center for why the live OS cursor is
-// the wrong reference in a cursor-locked shooter.
 bool get_aim_reference(const Camera& cam, bool center, ImVec2& out) {
     if (!center && get_roblox_cursor(out)) return true;
     out.x = cam.width  * 0.5f;
@@ -231,11 +229,38 @@ bool write_camera_rotation(uintptr_t camera_inst, float t_pos[3], float blend) {
     return memory::write_raw(roblox::ctx().proc, camera_inst + o_rot, target, 36);
 }
 
-// MouseService.MousePosition does not reliably drive the engine's own raycast target on
-// current clients, which was the actual reason the old "silent aim" checkbox never did
-// anything. Ported Foulz's technique instead: Camera.Viewport is a Vector2int16 the engine
-// uses as a synthetic mouse point, so writing (dimensions - target) * 2 there points the
-// camera's own mouse-based aim ray straight at the target without moving anything visible.
+float pitch_of(float fx, float fy, float fz) { return std::asin(std::clamp(fy, -1.f, 1.f)); }
+float yaw_of(float fx, float fz) { return std::atan2(fx, -fz); }
+
+bool write_viewmodel_angle(float pitch, float yaw, float blend) {
+    const auto& c = roblox::ctx();
+    using namespace roblox::viewmodel_config;
+
+    if (c.viewmodel_pitch && c.viewmodel_yaw) {
+        const uint32_t o_val = roblox::offsets::get("NumberValue", "Value");
+        if (!o_val) return false;
+        float cur_p = 0.f, cur_y = 0.f;
+        memory::read_raw(c.proc, c.viewmodel_pitch + o_val, &cur_p, sizeof(cur_p));
+        memory::read_raw(c.proc, c.viewmodel_yaw   + o_val, &cur_y, sizeof(cur_y));
+        const float np = cur_p + (pitch - cur_p) * blend;
+        const float ny = cur_y + (yaw   - cur_y) * blend;
+        const bool ok1 = memory::write_raw(c.proc, c.viewmodel_pitch + o_val, &np, sizeof(np));
+        const bool ok2 = memory::write_raw(c.proc, c.viewmodel_yaw   + o_val, &ny, sizeof(ny));
+        return ok1 && ok2;
+    }
+
+    if (c.viewmodel && kViewmodelClass[0]) {
+        const uint32_t o_val = roblox::offsets::get(kViewmodelClass, "Value");
+        if (!o_val) return false;
+        float cur[3]{};
+        memory::read_raw(c.proc, c.viewmodel + o_val, cur, sizeof(cur));
+        float v[3] = { cur[0] + (pitch - cur[0]) * blend, cur[1] + (yaw - cur[1]) * blend, cur[2] };
+        return memory::write_raw(c.proc, c.viewmodel + o_val, v, sizeof(v));
+    }
+
+    return false;
+}
+
 struct ViewportShort { int16_t x, y; };
 
 bool read_dimensions(float& w, float& h) {
@@ -279,15 +304,8 @@ bool silent_aim_reset() {
     return memory::write_raw(c.proc, c.camera + o_vp, &vp, sizeof(vp));
 }
 
-// the feature loop ticks every 4ms (250Hz), but a SendInput move doesn't show up in cam.vp
-// until the game has actually processed the input and rendered a frame off it - at 60-144Hz
-// that's 7-16ms later. Correcting again before that lands means every correction is aimed at
-// an already-stale error, so the "fix" keeps stacking on top of fixes that haven't landed yet:
-// classic delay-vs-sample-rate oscillation, independent of how low the gain is turned down.
-// Throttling how often an actual move goes out - instead of every scene refresh - lets each
-// move's effect land before the next one is computed, which is what was actually missing.
 std::chrono::steady_clock::time_point g_last_move{};
-constexpr auto kMoveInterval = std::chrono::milliseconds(8); // ~120Hz, under any common refresh rate
+constexpr auto kMoveInterval = std::chrono::milliseconds(8);
 
 void move_cursor(float dx, float dy, float sensitivity, float smoothing) {
 
@@ -412,6 +430,19 @@ void tick() {
         float target[3] = { px, py, pz };
         const float blend = 1.f / smoothing;
         ok = write_camera_rotation(roblox::ctx().camera, target, blend > 1.f ? 1.f : blend);
+    } else if (mode == 2) {
+
+        ImVec2 sp;
+        if (!project(cam, px, py, pz, sp)) return;
+
+        const float sdx = sp.x - aim_point.x;
+        const float sdy = sp.y - aim_point.y;
+        if (std::sqrt(sdx*sdx + sdy*sdy) < 1.f) { g_diag.stage = Stage::Locked; return; }
+
+        float fx = px - cam.cam_x, fy = py - cam.cam_y, fz = pz - cam.cam_z;
+        normalize3(fx, fy, fz);
+        const float blend = 1.f / smoothing;
+        ok = write_viewmodel_angle(pitch_of(fx, fy, fz), yaw_of(fx, fz), blend > 1.f ? 1.f : blend);
     } else {
         const auto now = std::chrono::steady_clock::now();
         if (now - g_last_move >= kMoveInterval) {
@@ -422,7 +453,7 @@ void tick() {
                 ok = true;
             }
         } else {
-            ok = true; // waiting out the move interval, not a failure
+            ok = true;
         }
     }
     if (ok) ++g_diag.writes_ok; else ++g_diag.writes_fail;
