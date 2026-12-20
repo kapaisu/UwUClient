@@ -70,10 +70,16 @@ bool read_part_pos(uintptr_t part, float& x, float& y, float& z, float& vx, floa
 
 bool read_part_width(uintptr_t part, float& out_width) {
     if (!part) return false;
-    const uint32_t o_size = roblox::offsets::get("BasePart", "Size");
-    if (!o_size) return false;
+    // Size lives on the Primitive, same indirection as Position above -
+    // BasePart has no Size field of its own, so this always failed silently
+    // and every limb fell back to a guessed radius instead of its real width
+    const uint32_t o_prim = roblox::offsets::get("BasePart", "Primitive");
+    const uint32_t o_size = roblox::offsets::get("Primitive", "Size");
+    if (!o_prim || !o_size) return false;
+    const uintptr_t prim = memory::read<uintptr_t>(roblox::ctx().proc, part + o_prim);
+    if (!prim) return false;
     float s[3]{};
-    if (!memory::read_raw(roblox::ctx().proc, part + o_size, s, sizeof(s))) return false;
+    if (!memory::read_raw(roblox::ctx().proc, prim + o_size, s, sizeof(s))) return false;
     out_width = std::max(s[0], s[2]);
     return true;
 }
