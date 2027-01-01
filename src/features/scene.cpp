@@ -68,10 +68,6 @@ bool read_part_pos(uintptr_t part, float& x, float& y, float& z, float& vx, floa
     return true;
 }
 
-// Size and Rotation both live on the Primitive, same indirection as Position
-// above - BasePart has no Size/Rotation fields of its own. Pulling the real
-// oriented box (not just a width scalar) is what lets esp.cpp draw each
-// part's actual projected outline instead of a bone-to-bone capsule guess.
 bool read_part_box(uintptr_t part, float size[3], float rot[9]) {
     if (!part) return false;
     const uint32_t o_prim = roblox::offsets::get("BasePart", "Primitive");

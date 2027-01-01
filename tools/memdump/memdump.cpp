@@ -1,6 +1,4 @@
-// cpp, windows x64, standalone tool: dump a live module's code/rdata region via plain RPM
-// (PROCESS_VM_READ only - no debug APIs, no injection) for offline signature scanning,
-// since Hyperion-packed binaries on disk don't contain the real, unpacked code
+
 #include <windows.h>
 #include <psapi.h>
 #include <tlhelp32.h>
@@ -59,7 +57,7 @@ int wmain(int argc, wchar_t** argv) {
         const size_t take = min(chunk, size - off);
         SIZE_T got = 0;
         ReadProcessMemory(h, reinterpret_cast<LPCVOID>(base + off), buf.data() + off, take, &got);
-        // unreadable regions (guard pages, PAGE_NOACCESS) are left zeroed - fine for a signature scan
+
     }
     CloseHandle(h);
 

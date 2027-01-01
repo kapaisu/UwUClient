@@ -26,15 +26,6 @@ namespace {
 std::atomic<uintptr_t> g_locked{0};
 std::atomic<uintptr_t> g_silent_locked{0};
 
-// mode 0 (direct Camera.Rotation write) was only ever written once per
-// feature-tick (a free-running 4ms thread, not phase-locked to anything),
-// while any game with its own scripted camera controller recomputes
-// Camera.CFrame every single rendered frame - our write would get stomped
-// back before the next tick, which is the "flicks toward them then back"
-// symptom. Re-asserting the same already-computed rotation from inside the
-// overlay's own draw callback (called once per actual rendered frame, same
-// place esp::draw already runs) keeps it winning that race continuously
-// instead of once every few frames.
 std::mutex g_mode0_mtx;
 bool g_mode0_valid = false;
 uintptr_t g_mode0_camera = 0;
@@ -276,16 +267,6 @@ bool sync_mode0_once() {
     return true;
 }
 
-// Re-stomping once per OUR OWN overlay's rendered frame wasn't enough - our
-// overlay is a separate window with its own independent Present/vsync timing,
-// not phase-locked to Roblox's internal frame boundary at all. Some frames
-// our single write landed before the game's own camera recompute, some
-// frames after, which is exactly the on/off flicker: a coin-flip race
-// instead of a guaranteed win. A dedicated thread hammering the write as
-// fast as the process can manage - instead of once per our frame - shrinks
-// the window where the game's own value is ever visible down to near zero,
-// since there are now many of our writes landing inside every one of the
-// game's own frame intervals instead of exactly one, win-or-lose.
 void mode0_spam_thread() {
     for (;;) {
         if (!sync_mode0_once()) {
@@ -469,13 +450,6 @@ void tick() {
     const float blend = 1.f / smoothing;
     const bool ok = write_camera_rotation(roblox::ctx().camera, target, blend > 1.f ? 1.f : blend);
 
-    // the forced write only changes what's rendered - the game's own notion
-    // of where the mouse is actually pointing never moves, since no real
-    // input happened. Nudging the real cursor toward the target too (same
-    // throttle as the write-spam thread) keeps that real state tracking
-    // along in the background, so releasing the aim key doesn't snap back
-    // to wherever the physical mouse was before the lock started - without
-    // this there'd be nothing to "let go of" smoothly.
     const auto now = std::chrono::steady_clock::now();
     if (now - g_last_move >= kMoveInterval) {
         move_cursor(sdx, sdy, user_sens, smoothing);

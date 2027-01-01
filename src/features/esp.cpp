@@ -2,11 +2,14 @@
 #include "esp.h"
 #include "scene.h"
 #include "settings.h"
+#include "../core/log.h"
 
 #include <imgui.h>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <sstream>
 
 namespace lit::features::esp {
 
@@ -198,9 +201,6 @@ void draw_character_glow(ImDrawList* dl, const Camera& cam, const Entity& e, uin
     }
 }
 
-// 2D convex hull (Andrew's monotone chain) - the 8 projected box corners
-// aren't already in drawable order, this puts them into one so
-// AddConvexPolyFilled/the outline polyline don't self-intersect
 int convex_hull(ImVec2* pts, int n, ImVec2* out) {
     if (n < 3) { for (int i = 0; i < n; ++i) out[i] = pts[i]; return n; }
     std::sort(pts, pts + n, [](const ImVec2& a, const ImVec2& b) {
@@ -219,13 +219,9 @@ int convex_hull(ImVec2* pts, int n, ImVec2* out) {
         while (k >= lower && cross(out[k - 2], out[k - 1], pts[i]) <= 0) --k;
         out[k++] = pts[i];
     }
-    return k - 1; // last point duplicates the first
+    return k - 1;
 }
 
-// projects a part's real oriented box (Primitive Position/Rotation/Size) to
-// its true screen-space silhouette, instead of guessing a capsule between
-// two joints - this is what actually traces the part's real shape rather
-// than an approximation of it
 int project_part_hull(const Camera& cam, const Bone& b, ImVec2* hull_out) {
     if (!b.valid || b.size_x <= 0.f || b.size_y <= 0.f || b.size_z <= 0.f) return 0;
     const float hx = b.size_x * 0.5f, hy = b.size_y * 0.5f, hz = b.size_z * 0.5f;
@@ -247,10 +243,23 @@ int project_part_hull(const Camera& cam, const Bone& b, ImVec2* hull_out) {
     return convex_hull(screen, n, hull_out);
 }
 
+struct ChamsDiag {
+    uint32_t attempts = 0;
+    uint32_t invalid_bone = 0;
+    uint32_t zero_size = 0;
+    uint32_t hull_ok = 0;
+};
+ChamsDiag g_chams_diag;
+
 void draw_part_chams(ImDrawList* dl, const Camera& cam, const Bone& b, uint32_t col, int style, float fill_alpha_mult) {
+    ++g_chams_diag.attempts;
+    if (!b.valid) { ++g_chams_diag.invalid_bone; return; }
+    if (b.size_x <= 0.f || b.size_y <= 0.f || b.size_z <= 0.f) { ++g_chams_diag.zero_size; return; }
+
     ImVec2 hull[16];
     const int n = project_part_hull(cam, b, hull);
     if (n < 3) return;
+    ++g_chams_diag.hull_ok;
 
     if (style == 0) {
         dl->AddConvexPolyFilled(hull, n, with_alpha(col, fill_alpha_mult));
@@ -260,7 +269,7 @@ void draw_part_chams(ImDrawList* dl, const Camera& cam, const Bone& b, uint32_t 
     dl->AddPolyline(hull, n, col, ImDrawFlags_Closed, 1.4f);
 }
 
-void draw_chams(ImDrawList* dl, const Camera& cam, const Entity& e, uint32_t col, float /*body_h*/,
+void draw_chams(ImDrawList* dl, const Camera& cam, const Entity& e, uint32_t col, float ,
                  int style, float fill_alpha_mult) {
     if (e.rig_type == 1) {
         draw_part_chams(dl, cam, e.head,        col, style, fill_alpha_mult);
@@ -374,7 +383,7 @@ void draw(ImDrawList* dl) {
         if (glow_on) draw_character_glow(dl, cam, e, base_col, alpha_mult);
 
         if (chams_on) {
-            draw_chams(dl, cam, e, with_alpha(base_col, alpha_mult), h, chams_style, chams_alpha * alpha_mult);
+            draw_chams(dl, cam, e, base_col, h, chams_style, chams_alpha * alpha_mult);
         }
 
         if (draw_boxes) {
@@ -436,6 +445,22 @@ void draw(ImDrawList* dl) {
                 dl->AddCircleFilled(hp, 3.f, with_alpha(IM_COL32(0, 0, 0, 220), alpha_mult));
                 dl->AddCircleFilled(hp, 2.f, with_alpha(base_col, alpha_mult));
             }
+        }
+    }
+
+    if (chams_on) {
+        static std::chrono::steady_clock::time_point last_log{};
+        const auto now = std::chrono::steady_clock::now();
+        if (now - last_log >= std::chrono::milliseconds(1000)) {
+            last_log = now;
+            std::ostringstream ss;
+            ss << "[chams] attempts=" << g_chams_diag.attempts
+               << " invalid_bone=" << g_chams_diag.invalid_bone
+               << " zero_size=" << g_chams_diag.zero_size
+               << " hull_ok=" << g_chams_diag.hull_ok
+               << " style=" << chams_style << " alpha=" << chams_alpha;
+            core::log::line(ss.str());
+            g_chams_diag = {};
         }
     }
 }

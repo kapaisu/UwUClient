@@ -1,8 +1,4 @@
-// cpp, windows x64, standalone diagnostic - external memory reads only, no injection, no
-// hooking. Blind structural RE: starting from a known-good BasePart (via our already
-// resolved BasePart.Primitive offset), heuristically discovers the FastCluster /
-// FastClusterEntity / vector / vtable relationships that engine-chams writes against,
-// since no struct dumper covers this renderer-internal object graph.
+
 #include <windows.h>
 #include "../../src/core/process.h"
 #include "../../src/core/memory.h"
@@ -32,9 +28,6 @@ uint64_t read_u64(uintptr_t addr) {
     return lit::memory::read<uint64_t>(lit::roblox::ctx().proc, addr);
 }
 
-// walk backward from `p` looking for the nearest preceding qword that is
-// itself a vtable-shaped pointer (in-module) - that marks the true start of
-// the C++ object `p` is an embedded/sub-object field of
 bool find_object_base(uintptr_t p, uintptr_t& base_out, uint32_t& sub_embed_out) {
     for (uint32_t back = 0; back <= 0x200; back += 8) {
         const uintptr_t candidate = p - back;

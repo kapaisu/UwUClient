@@ -1,7 +1,4 @@
-// cpp, windows x64, standalone diagnostic - external memory reads only (reuses lit's own
-// process/memory/roblox/instance modules), no injection, no hooking. Walks the live
-// DataModel looking for existing "Highlight" instances to confirm whether the
-// find-and-repoint approach to engine chams has anything to latch onto.
+
 #include "../../src/core/process.h"
 #include "../../src/core/memory.h"
 #include "../../src/core/syscalls.h"

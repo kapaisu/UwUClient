@@ -14,13 +14,13 @@ namespace {
     Status     g_status;
     std::unordered_map<std::string, std::unordered_map<std::string, uint32_t>> g_map;
 
-    constexpr const char* kOffsetsVersion = "version-c1f9d027352b4852";
+    constexpr const char* kOffsetsVersion = "version-dad5a61e875c45b3";
 
     constexpr const char* kOffsetsJson = R"json({
     "Offsets": {
-        "TaskScheduler": { "Pointer": 154786280, "JobStart": 200, "JobEnd": 208, "JobName": 24, "MaxFPS": 176 },
-        "VisualEngine": { "Pointer": 149452920, "Dimensions": 2832, "ViewMatrix": 432, "RenderView": 3152, "FakeDataModel": 2800 },
-        "FakeDataModel": { "Pointer": 155243344, "RealDataModel": 504 },
+        "TaskScheduler": { "Pointer": 154794632, "JobStart": 200, "JobEnd": 208, "JobName": 24, "MaxFPS": 176 },
+        "VisualEngine": { "Pointer": 149461240, "Dimensions": 2832, "ViewMatrix": 432, "RenderView": 3152, "FakeDataModel": 2800 },
+        "FakeDataModel": { "Pointer": 155110896, "RealDataModel": 504 },
         "RenderView": { "LightingValid": 0, "SkyValid": 0, "VisualEngine": 0, "DeviceD3D11": 0 },
         "ScriptContext": { "RequireBypass": 0 },
         "ModuleScript": { "IsCoreScript": 0, "GUID": 184, "Hash": 0, "ByteCode": 0 },
@@ -62,7 +62,7 @@ namespace {
         "JointInstance": { "Part0": 256, "Part1": 272 },
         "WeldConstraint": { "Part0": 160, "Part1": 176 },
         "UnionOperation": { "AssetId": 784 },
-        "PlayerMouse": { "Workspace": 312, "Icon": 176 },
+        "PlayerMouse": { "Workspace": 312, "Icon": 176, "Hit": 932 },
         "GuiObject": { "ScreenGui_Enabled": 0, "Position": 680, "Size": 712, "Visible": 3605, "Image": 1648, "Text": 2616, "RichText": 2000, "BackgroundColor3": 728, "BorderColor3": 740, "TextColor3": 2792, "LayoutOrder": 788, "ZIndex": 828, "BackgroundTransparency": 740, "Rotation": 208 },
         "GuiBase2D": { "AbsoluteSize": 252, "AbsolutePosition": 244, "AbsoluteRotation": 208 },
         "UserInputService": { "WindowInputState": 656 },
